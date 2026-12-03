@@ -1439,6 +1439,8 @@ async function loadCrew(){
 let crewT=null;const scheduleCrew=()=>{clearTimeout(crewT);crewT=setTimeout(loadCrew,400);};
 function renderCrew(){
   $("#crewNeedSql").hidden=!CR.missing;
+  $$("#cwView [data-cv]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.cv===cwView));
+  $("#cwQueue").hidden=cwView!=="queue";$("#crewBoard").hidden=cwView!=="board";if(cwView==="board"&&CR.loaded&&!CR.missing)renderBoard();
   try{$("#hireLink").value=new URL("hire.html",location.href).href.split("#")[0];}catch(e){}
   if(CR.missing||!CR.loaded){$("#crewGrid").innerHTML="";$("#crewUpcoming").innerHTML="";$("#crewList").innerHTML="";$("#hireBox").innerHTML="";return;}
   // pending hire requests
@@ -1464,7 +1466,7 @@ function renderCrew(){
   // upcoming jobs
   const now=Date.now(),up=CR.jobs.filter(j=>j.status!=="cancelled"&&cjSpan(j)[1]>=now).sort((a,b)=>cjSpan(a)[0]-cjSpan(b)[0]).slice(0,20);
   $("#crewUpcoming").innerHTML=up.length?`<div class="agenda">${up.map(j=>{const t=cjTeam(j.id),pend=t.filter(x=>x.status==="pending").length,dec=t.filter(x=>x.status==="declined").length;const[a,b]=cjSpan(j);
-    return `<button class="ag" data-cjob="${j.id}"><i class="stripe" style="background:${dec?"var(--red)":pend?"var(--orange)":"var(--green)"}"></i><span class="t"><b>${esc(j.title)}${j.status==="tentative"?" · เผื่อไว้":""}</b><small>${tSpan(a,b)}${j.place?" · "+esc(j.place):""}</small><span class="avs">${t.map(x=>{const c=crewById(x.crew_id);return c?`<span class="av ${x.status}" style="--c:${esc(c.color)}" title="${esc(c.name)} · ${ASG[x.status][0]}">${esc(c.name.slice(0,2))}</span>`:"";}).join("")}</span></span><span class="pill ${dec?"miss":pend?"wait":"ok"}">${dec?"มีคนปฏิเสธ":pend?"รอตอบ "+pend:"พร้อม"}</span></button>`;}).join("")}</div>`:`<div class="empty"><p>ยังไม่มีงานที่จะถึง</p></div>`;
+    return `<button class="ag" data-cjob="${j.id}"><i class="stripe" style="background:${dec?"var(--red)":pend?"var(--orange)":"var(--green)"}"></i><span class="t"><b>${esc(j.title)}${j.status==="tentative"?" · เผื่อไว้":""}</b><small>${tSpan(a,b)}${j.place?" · "+esc(j.place):""}</small><span class="avs">${t.map(x=>{const c=crewById(x.crew_id);return c?`<span class="av ${x.status}" style="--c:${esc(c.color)}" title="${esc(c.name)} · ${ASG[x.status][0]}">${esc(c.name.slice(0,2))}</span>`:"";}).join("")}</span><span class="kbar up-prog"><i style="width:${jobProg(j).pct}%"></i></span></span><span class="pill ${dec?"miss":pend?"wait":"ok"}">${stName(j.stage)} · ${dec?"มีคนปฏิเสธ":pend?"รอตอบ "+pend:"ทีมพร้อม"}</span></button>`;}).join("")}</div>`:`<div class="empty"><p>ยังไม่มีงานที่จะถึง</p></div>`;
   // crew list
   $("#crewList").innerHTML=CR.crew.length?`<div class="agenda">${CR.crew.map(c=>`<div class="ag static crow2"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}${c.full_name?` <span style="font-weight:400;color:var(--label2)">${esc(c.full_name)}</span>`:""}${c.active?"":" · ปิดใช้"}</b><small>${esc(c.position||"–")}${c.is_public?"":" · ไม่แสดงในหน้าจ้าง"}</small></span><button class="btn soft sm" data-clink="${c.id}">ส่งลิงก์</button>${ROLE==="admin"?`<button class="iconbtn" data-cedit="${c.id}" aria-label="แก้ ${esc(c.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>`:""}</div>`).join("")}</div>`:"";
 }
@@ -1558,9 +1560,10 @@ function cjEdit(j,pre){
 }
 function cjDetail(j){
   if(!j)return;const t=cjTeam(j.id);const[a,b]=cjSpan(j);
-  sheet({html:`<h3>${esc(j.title)}</h3>
+  sheet({wide:true,html:`<h3>${esc(j.title)}</h3>
     <div class="kv"><div><span>วันเวลา</span><b>${tSpan(a,b)}</b></div>${j.client?`<div><span>ลูกค้า</span><b>${esc(j.client)}</b></div>`:""}${(j.place||(j.sheet||{}).map)?`<div><span>สถานที่</span><b>${esc(j.place||"")} ${mapLink(j.place,(j.sheet||{}).map)?`<a href="${esc(mapLink(j.place,(j.sheet||{}).map))}" target="_blank" rel="noopener">📍 แผนที่</a>`:""}</b></div>`:""}<div><span>สถานะ</span><b>${j.status==="tentative"?"เผื่อไว้":j.status==="cancelled"?"ยกเลิก":"ยืนยันแล้ว"}${j.source==="hire"?" · จากคำขอจ้าง":""}</b></div>${j.note?`<div><span>โน้ต</span><b>${esc(j.note)}</b></div>`:""}</div>
     ${Object.keys(j.items||{}).length?`<div class="gh"><span>อุปกรณ์ ${Object.keys(j.items).length} รายการ</span></div><div class="ilist">${Object.entries(j.items).map(([id,n])=>{const it=S.items.find(i=>i.id===id);return it?`<div><span>${esc(it.name)}${+n>1?" ×"+n:""}</span><code>${esc(it.code)}</code></div>`:"";}).join("")}</div><button class="btn soft wide" data-a="ck" style="margin-top:8px">สร้างเช็กลิสต์ออกกองจากงานนี้</button>`:""}
+    <div id="progBox">${progHtml(j)}</div>
     <div class="gh">ทีมงาน ${t.length} คน</div>
     <div class="agenda">${t.map(x=>{const c=crewById(x.crew_id);if(!c)return "";const s=ASG[x.status];return `<div class="ag static"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}</b><small>${esc(c.position||"")}${x.reason?" · "+esc(x.reason):""}</small></span><span class="pill ${s[1]}">${s[0]}</span><button class="btn soft sm" data-send="${c.id}">ส่ง</button></div>`;}).join("")||`<div class="ag static"><span class="t"><small>ยังไม่ได้มอบหมายใคร</small></span></div>`}</div>
     <p class="note">กด "ส่ง" เพื่อคัดลอกข้อความพร้อมลิงก์ส่วนตัว แล้ววางใน LINE ของคนนั้น</p>
@@ -1570,6 +1573,7 @@ function cjDetail(j){
     <details class="cspre"><summary>ดูข้อความก่อนส่ง</summary><pre>${esc(callSheetText(j))}</pre></details>
     <div class="acts"><button class="btn danger" data-a="cancel">${j.status==="cancelled"?"ลบงาน":"ยกเลิกงาน"}</button><button class="btn tape" data-a="edit">แก้งาน</button></div>`,
   bind:(el,close)=>{
+    const pb=el.querySelector("#progBox"),redraw=()=>{pb.innerHTML=progHtml(j);bindProg(pb,j,redraw);};bindProg(pb,j,redraw);
     el.querySelectorAll("[data-send]").forEach(b=>b.onclick=()=>copyText(crewMsg(crewById(b.dataset.send),j)));
     el.querySelector('[data-a="edit"]').onclick=()=>{close();cjEdit(j);};
     el.querySelector('[data-a="cs"]').onclick=()=>openCallSheet(j);
@@ -1748,6 +1752,43 @@ function callSheetText(j){const t=ST(),sh=j.sheet||{},[a,b]=cjSpan(j),ml=mapLink
     t.phone?`${L}\n☎️ ติดต่อ ${t.org||"ออฟฟิศ"}: ${t.phone}`:""
   ].filter(Boolean).join("\n");}
 function sendLine(text){const u="https://line.me/R/share?text="+encodeURIComponent(text);const w=window.open(u,"_blank");if(!w)location.href=u;}
+
+
+/* ---------- ติดตามความคืบหน้างาน ---------- */
+const STAGES=[["plan","วางแผน"],["prep","เตรียมงาน"],["shoot","ถ่ายทำ"],["post","ตัดต่อ/โพสต์"],["review","ส่งตรวจ"],["done","ส่งงานแล้ว"]];
+const stIdx=s=>Math.max(0,STAGES.findIndex(x=>x[0]===(s||"plan")));
+const stName=s=>STAGES[stIdx(s)][1];
+function jobProg(j){const ts=Array.isArray(j.tasks)?j.tasks:[],d=ts.filter(t=>t.done).length;
+  const pct=ts.length?Math.round(d/ts.length*100):Math.round(stIdx(j.stage)/(STAGES.length-1)*100);
+  const late=ts.filter(t=>!t.done&&t.due&&t.due<dstr(new Date())).length;return{pct,d,n:ts.length,late};}
+let cwView="queue";
+function renderBoard(){
+  const box=$("#crewBoard");if(!box)return;
+  const jobs=CR.jobs.filter(j=>j.status!=="cancelled"&&(j.stage!=="done"||cjSpan(j)[1]>Date.now()-30*864e5));
+  box.innerHTML=`<div class="kb">${STAGES.map(([k,n])=>{const js=jobs.filter(j=>(j.stage||"plan")===k).sort((a,b)=>cjSpan(a)[0]-cjSpan(b)[0]);
+    return `<div class="kb-col" data-stage="${k}"><div class="kb-h"><b>${n}</b><span>${js.length}</span></div>${js.map(j=>{const p=jobProg(j),t=cjTeam(j.id);return `<button class="kb-c" data-cjob="${j.id}" draggable="true"><b>${esc(j.title)}</b><small>${fD(j.day)}${j.client?" · "+esc(j.client):""}</small><span class="kbar"><i style="width:${p.pct}%;background:${p.pct===100?"var(--green)":"var(--blue)"}"></i></span><span class="kb-f"><span class="avs">${t.slice(0,4).map(x=>{const c=crewById(x.crew_id);return c?`<span class="av ${x.status}" style="--c:${esc(c.color)}">${esc(c.name.slice(0,2))}</span>`:"";}).join("")}</span><em>${p.n?p.d+"/"+p.n:p.pct+"%"}${p.late?` · <span style="color:var(--red)">เลยกำหนด ${p.late}</span>`:""}</em></span></button>`;}).join("")||`<p class="kb-e">–</p>`}</div>`;}).join("")}</div>`;
+}
+async function setStage(j,stage){const{error}=await sb.from("crew_jobs").update({stage,updated_at:new Date().toISOString()}).eq("id",j.id);if(error){toast(/stage/.test(error.message||"")?"ต้องอัปเดตฐานข้อมูลก่อน (update-6)":"บันทึกไม่สำเร็จ");return false;}j.stage=stage;return true;}
+async function saveTasks(j,tasks){const{error}=await sb.from("crew_jobs").update({tasks,updated_at:new Date().toISOString()}).eq("id",j.id);if(error){toast("บันทึกไม่สำเร็จ");return false;}j.tasks=tasks;return true;}
+function progHtml(j){const p=jobProg(j),ts=Array.isArray(j.tasks)?j.tasks:[],team=cjTeam(j.id).map(x=>crewById(x.crew_id)).filter(Boolean),today=dstr(new Date());
+  return `<div class="gh"><span>ความคืบหน้า</span><span>${p.pct}%</span></div>
+  <div class="stg">${STAGES.map(([k,n],i)=>`<button type="button" data-stg="${k}" class="${i<stIdx(j.stage)?"past":i===stIdx(j.stage)?"cur":""}">${n}</button>`).join("")}</div>
+  <span class="kbar" style="margin:8px 0 10px;height:8px"><i style="width:${p.pct}%;background:${p.pct===100?"var(--green)":"var(--blue)"}"></i></span>
+  <div class="tl">${ts.map(t=>{const c=crewById(t.who);return `<div class="tk${t.done?" done":""}"><button type="button" class="box" data-tk="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="ติ๊ก ${esc(t.t)}">${CHECK}</button><span class="t"><b>${esc(t.t)}</b><small>${c?esc(c.name):"ใครก็ได้"}${t.due?` · ส่ง ${fD(t.due)}`:""}${t.done&&t.by?` · ✓ ${esc(t.by)}`:""}${!t.done&&t.due&&t.due<today?` · <span style="color:var(--red)">เลยกำหนด</span>`:""}</small></span><button type="button" class="iconbtn" data-tkx="${esc(t.id)}" aria-label="ลบ">×</button></div>`;}).join("")||`<p class="note">ยังไม่มีรายการ เพิ่มสิ่งที่ต้องทำด้านล่าง</p>`}</div>
+  <div class="tkadd"><input type="text" id="tkT" placeholder="เพิ่มสิ่งที่ต้องทำ เช่น ส่งไฟล์ดิบ"><select id="tkW" aria-label="มอบให้"><option value="">ใครก็ได้</option>${team.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><input type="date" id="tkD" aria-label="กำหนดส่ง"><button type="button" class="btn sm" id="tkAdd">เพิ่ม</button></div>`;}
+function bindProg(el,j,redraw){
+  el.querySelectorAll("[data-stg]").forEach(b=>b.onclick=async()=>{if(await setStage(j,b.dataset.stg)){redraw();renderCrew();}});
+  el.querySelectorAll("[data-tk]").forEach(b=>b.onclick=async()=>{const ts=(j.tasks||[]).map(t=>t.id===b.dataset.tk?Object.assign({},t,{done:!t.done,at:!t.done?Date.now():null,by:!t.done?(ME_NAME||ME_EMAIL):null}):t);if(await saveTasks(j,ts)){redraw();renderCrew();}});
+  el.querySelectorAll("[data-tkx]").forEach(b=>b.onclick=async()=>{const ts=(j.tasks||[]).filter(t=>t.id!==b.dataset.tkx);if(await saveTasks(j,ts)){redraw();renderCrew();}});
+  const add=async()=>{const t=el.querySelector("#tkT").value.trim();if(!t){el.querySelector("#tkT").focus();return;}const ts=(j.tasks||[]).concat({id:uid(),t,who:el.querySelector("#tkW").value,due:el.querySelector("#tkD").value,done:false});if(await saveTasks(j,ts)){redraw();renderCrew();el.querySelector("#tkT").focus();}};
+  el.querySelector("#tkAdd").onclick=add;el.querySelector("#tkT").onkeydown=e=>{if(e.key==="Enter")add();};
+}
+$("#cwView").addEventListener("click",e=>{const b=e.target.closest("[data-cv]");if(!b)return;cwView=b.dataset.cv;renderCrew();});
+$("#crewBoard").addEventListener("click",e=>{const c=e.target.closest("[data-cjob]");if(c)cjDetail(CR.jobs.find(j=>j.id===c.dataset.cjob));});
+let dragJob=null;
+$("#crewBoard").addEventListener("dragstart",e=>{const c=e.target.closest("[data-cjob]");dragJob=c?c.dataset.cjob:null;});
+$("#crewBoard").addEventListener("dragover",e=>{if(dragJob&&e.target.closest(".kb-col"))e.preventDefault();});
+$("#crewBoard").addEventListener("drop",async e=>{const col=e.target.closest(".kb-col");if(!col||!dragJob)return;e.preventDefault();const j=CR.jobs.find(x=>x.id===dragJob);dragJob=null;if(j&&j.stage!==col.dataset.stage&&await setStage(j,col.dataset.stage))renderCrew();});
 
 setTab("scan");
 })();

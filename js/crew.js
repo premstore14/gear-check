@@ -38,6 +38,7 @@ function card(j){
       ${j.note?`<div class="note">${esc(j.note)}</div>`:""}
       ${j.jstatus!=="cancelled"?`<button class="cs-btn" data-cs="${esc(j.id)}">${openCS===j.id?"ซ่อน Call Sheet":"เปิด Call Sheet · แผนที่ · ตารางเวลา"}</button>`:""}
       ${openCS===j.id?csView(j):""}
+      ${j.status==="accepted"&&j.jstatus!=="cancelled"?progView(j):""}
       ${(j.gear||[]).length?`<div class="gear"><b>อุปกรณ์ที่ใช้</b>${j.gear.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
       ${(j.team||[]).length?`<div class="team">${j.team.map(t=>`<span class="${esc(t.status)}">${esc(t.name)}${t.pos?" · "+esc(t.pos):""}</span>`).join("")}</div>`:""}
       ${j.reason&&j.status==="declined"?`<div class="note">เหตุผลของคุณ: ${esc(j.reason)}</div>`:""}
@@ -47,6 +48,12 @@ function card(j){
       <div class="why${openWhy===j.id?" show":""}" data-why="${esc(j.id)}"><div class="q">${["ติดงานอื่น","ไม่สบาย","ติดธุระ","เดินทางไม่สะดวก"].map(q=>`<button type="button" data-q="${q}">${q}</button>`).join("")}</div><textarea placeholder="บอกเหตุผลให้หัวหน้า (ไม่บังคับ)"></textarea><div class="acts2"><button class="btn soft" data-cancelwhy>กลับ</button><button class="btn danger" data-sendno="${esc(j.id)}">ยืนยันปฏิเสธ</button></div></div>
     </div></article>`;
 }
+const STAGES=[["plan","วางแผน"],["prep","เตรียม"],["shoot","ถ่ายทำ"],["post","โพสต์"],["review","ส่งตรวจ"],["done","ส่งงาน"]];
+function progView(j){const ts=j.tasks||[],si=Math.max(0,STAGES.findIndex(x=>x[0]===(j.stage||"plan"))),d=ts.filter(t=>t.done).length,pct=ts.length?Math.round(d/ts.length*100):Math.round(si/(STAGES.length-1)*100),today=dstr(new Date());
+  const mine=ts.filter(t=>t.mine||t.open),others=ts.filter(t=>!t.mine&&!t.open);
+  return `<div class="pv"><div class="pv-h"><span>ความคืบหน้า</span><b>${pct}%</b></div><div class="pv-st">${STAGES.map(([k,n],i)=>`<span class="${i<si?"past":i===si?"cur":""}">${n}</span>`).join("")}</div><div class="pv-bar"><i style="width:${pct}%"></i></div>
+    ${mine.length?`<div class="pv-l"><em>สิ่งที่คุณต้องทำ</em>${mine.map(t=>`<button type="button" class="pv-t${t.done?" done":""}" data-tk="${esc(j.id)}|${esc(t.id)}|${t.done?0:1}"><span class="box">${CHECK}</span><span><b>${esc(t.t)}</b>${t.due?`<small${!t.done&&t.due<today?' class="late"':""}>ส่ง ${fD(t.due)}</small>`:""}</span></button>`).join("")}</div>`:""}
+    ${others.length?`<div class="pv-l"><em>ของทีม</em>${others.map(t=>`<div class="pv-t ro${t.done?" done":""}"><span class="box">${CHECK}</span><span><b>${esc(t.t)}</b><small>${esc(t.who)}${t.due?" · ส่ง "+fD(t.due):""}</small></span></div>`).join("")}</div>`:""}</div>`;}
 function csText(j){const sh=j.sheet||{},[a,e]=span(j),ml=mapLink(j.place,sh.map),L="━━━━━━━━━━━━",d=new Date(a).toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const sch=(sh.schedule||[]).filter(r=>r.t||r.d),team=[{name:ME.name,pos:ME.pos,call:j.mycall}].concat((j.team||[]).filter(t=>t.status!=="declined"));
   return [`🎬 CALL SHEET`,`《 ${j.title} 》`,ME.org?`by ${ME.org}`:"",L,`📅 ${d}`,`⏰ คอล ${j.ft} · เลิกประมาณ ${j.tt}`,j.place?`📍 ${j.place}`:"",ml?`🗺 แผนที่: ${ml}`:"",sh.parking?`🅿️ ที่จอดรถ: ${sh.parking}`:"",
@@ -112,6 +119,7 @@ document.addEventListener("click",e=>{if(!e.target.closest("#mList,#mDay"))retur
   if(x=g("[data-ok]")){x.disabled=true;respond(x.dataset.ok,"accepted");return;}
   if(x=g("[data-no]")){const j=(ME.jobs||[]).find(z=>z.id===x.dataset.no);if(j&&j.status==="declined"){respond(j.id,"accepted");return;}openWhy=x.dataset.no;render();const w=document.querySelector(`[data-why="${CSS.escape(openWhy)}"] textarea`);w&&w.focus();return;}
   if(g("[data-cancelwhy]")){openWhy="";render();return;}
+  if(x=g("[data-tk]")){const[jid,tid,dn]=x.dataset.tk.split("|");x.disabled=true;sb.rpc("crew_task",{p_token:TOKEN,p_job:jid,p_task:tid,p_done:dn==="1"}).then(({error})=>{if(error){toast(error.message||"บันทึกไม่สำเร็จ");x.disabled=false;return;}toast(dn==="1"?"เยี่ยม! ติ๊กแล้ว":"ยกเลิกติ๊กแล้ว");load();});return;}
   if(x=g("[data-cscopy]")){const j=(ME.jobs||[]).find(z=>z.id===x.dataset.cscopy);if(j){const t=csText(j);navigator.clipboard.writeText(t).then(()=>toast("คัดลอกแล้ว วางใน LINE ได้เลย"),()=>toast("คัดลอกไม่ได้ กดส่งเข้า LINE แทน"));}return;}
   if(x=g("[data-cs]")){openCS=openCS===x.dataset.cs?"":x.dataset.cs;render();return;}
   if(x=g("[data-q]")){const t=x.closest(".why").querySelector("textarea");t.value=x.dataset.q;return;}

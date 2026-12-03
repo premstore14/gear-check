@@ -262,10 +262,14 @@
     <div class="ltrow"><h1 class="lt">คิวทีมงาน</h1><button class="addbtn" id="cjNew" aria-label="สร้างงานใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
     <div class="banner" id="crewNeedSql" hidden>ต้องรันไฟล์ update-3-crew.sql ใน Supabase ก่อนใช้คิวทีมงาน</div>
     <div id="hireBox"></div>
+    <div class="chips cwview" id="cwView" role="group" aria-label="มุมมอง"><button data-cv="queue" aria-pressed="true">ตารางคิว</button><button data-cv="board" aria-pressed="false">ติดตามงาน</button></div>
+    <div id="crewBoard" hidden></div>
+    <div id="cwQueue">
     <div class="cwbar"><button class="navb" id="cwPrev" aria-label="สัปดาห์ก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><b id="cwRange"></b><button class="navb" id="cwNext" aria-label="สัปดาห์ถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="btn soft sm" id="cwToday">วันนี้</button></div>
     <div class="cgwrap"><div class="cgrid" id="crewGrid"></div></div>
     <div class="legend cleg"><span><i style="background:var(--green)"></i>รับงานแล้ว</span><span><i style="background:var(--orange)"></i>รอตอบรับ</span><span><i style="background:var(--red)"></i>ปฏิเสธ</span><span><i class="dash"></i>เผื่อไว้</span></div>
     <p class="gf">แตะช่องว่างเพื่อลงงานให้คนนั้นในวันนั้น</p>
+    </div>
     <div class="cwcols"><div class="cwl">
     <div class="gh">งานที่จะถึง</div>
     <div id="crewUpcoming"></div>

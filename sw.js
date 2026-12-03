@@ -1,5 +1,5 @@
 // Gear Check service worker: app shell cache, network-first for pages, never caches API calls.
-const CACHE = "gearcheck-v18";
+const CACHE = "gearcheck-v19";
 const SHELL = ["./", "index.html", "borrow.html", "css/app.css", "js/app.js", "js/borrow.js", "js/config.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
