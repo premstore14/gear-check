@@ -47,13 +47,19 @@
           <label class="fld"><span>สถานที่</span><input type="text" id="bPlace" placeholder="เช่น สตูดิโอ / จังหวัด"></label>
         </div>
         <div class="presets" id="bPre" role="group" aria-label="ระยะเวลาด่วน">
+          <button type="button" data-q="am">ครึ่งคิวเช้า</button>
+          <button type="button" data-q="pm">ครึ่งคิวบ่าย</button>
+          <button type="button" data-q="1">1 คิว</button>
+          <button type="button" data-q="2">2 คิว</button>
+          <button type="button" data-q="3">3 คิว</button>
+          <span class="psep"></span>
           <button type="button" data-p="half">ครึ่งวัน</button>
           <button type="button" data-p="1">1 วัน</button>
           <button type="button" data-p="2">2 วัน</button>
           <button type="button" data-p="3">3 วัน</button>
         </div>
         <div class="when">
-          <div class="wbox"><small>เริ่ม (คอล)</small><input type="date" id="bFrom" aria-label="วันเริ่ม"><input type="time" id="bFromT" value="08:00" step="900" aria-label="เวลาเริ่ม"></div>
+          <div class="wbox"><small>เริ่ม (คอล)</small><input type="date" id="bFrom" aria-label="วันเริ่ม"><input type="time" id="bFromT" value="06:00" step="900" aria-label="เวลาเริ่ม"></div>
           <span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
           <div class="wbox"><small>จบ (เลิก)</small><input type="date" id="bTo" aria-label="วันจบ"><input type="time" id="bToT" value="18:00" step="900" aria-label="เวลาจบ"></div>
         </div>

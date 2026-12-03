@@ -50,12 +50,16 @@ function renderGear(F,T,ok){
 const busyOf=(id,a,b)=>CAT.busy.find(x=>x.c===id&&a<x.b&&x.a<b);
 function rng(){const a=tsOf($("#bFrom").value,$("#bFromT").value);let b=tsOf($("#bTo").value,$("#bToT").value);return[a,b];}
 const v=id=>$(id).value.trim();
+// 1 คิว = 12 ชม./วัน (ครึ่งคิว = 6 ชม.) เกินจากนั้นนับเป็น OT
+function qTxt(F,T){const d0=pd(v("#bFrom")),d1=pd(v("#bTo")),days=Math.round((d1-d0)/864e5)+1,per=(T-F)/36e5/days;
+  if(days===1){const h=(T-F)/36e5;const q=h<=6?0.5:1,ot=Math.max(0,h-12);return (q===0.5?"ครึ่งคิว":"1 คิว")+(ot>0?" + OT "+Math.round(ot*10)/10+" ชม.":"");}
+  const ot=Math.max(0,(tsOf(v("#bTo"),v("#bToT"))-tsOf(v("#bTo"),v("#bFromT")))/36e5-12);return days+" คิว"+(ot>0?" + OT "+Math.round(ot*10)/10+" ชม./วัน":"");}
 const ini=n=>String(n||"?").trim().slice(0,2);
 
 function render(){
   const q=v("#bSearch").toLowerCase(),[F,T]=rng(),ok=isFinite(F)&&isFinite(T)&&T>F,onlyFree=$("#bAvail").checked;
   if(CAT.org)$("#hOrg").textContent="ทีมงาน "+CAT.org+" · ดูคิวว่างแล้วส่งคำขอจ้าง";
-  $("#bDur").classList.toggle("bad",!ok);$("#bDur").lastElementChild.textContent=ok?durTxt(T-F):"เวลาจบต้องหลังเวลาเริ่ม";
+  $("#bDur").classList.toggle("bad",!ok);$("#bDur").lastElementChild.textContent=ok?durTxt(T-F)+" · "+qTxt(F,T):"เวลาจบต้องหลังเวลาเริ่ม";
   $("#st1").classList.toggle("ok",!!(v("#bName")&&v("#bPhone")));$("#st2").classList.toggle("ok",ok);$("#st3").classList.toggle("ok",sel.size>0);
   document.querySelectorAll("#bPref button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===pref));
   if(loaded){
@@ -82,7 +86,8 @@ function render(){
   $("#sWarn").hidden=!w;$("#sWarn").textContent=w?w+" ช่วงนี้ ส่งได้ เราจะเสนอทางเลือกอื่นให้":"";
   $("#mCnt").textContent=(sel.size||gsel.size)?[sel.size?sel.size+" คน":"",gsel.size?"อุปกรณ์ "+gN()+" ชิ้น":""].filter(Boolean).join(" · "):"ยังไม่ได้เลือก";$("#mWhen").textContent=ok?tSpan(F,T):"";
   const Fd=v("#bFrom"),Td=v("#bTo"),ft=v("#bFromT"),tt=v("#bToT");
-  document.querySelectorAll("#bPre button").forEach(b=>{const p=b.dataset.p,on=p==="half"?(Fd===Td&&ft==="08:00"&&tt==="13:00"):(Td===addD(Fd,+p-1)&&ft==="08:00"&&tt==="18:00");b.setAttribute("aria-pressed",on);});
+  document.querySelectorAll("#bPre [data-q]").forEach(b=>{const q=b.dataset.q,on=q==="am"?(Fd===Td&&ft==="06:00"&&tt==="12:00"):q==="pm"?(Fd===Td&&ft==="12:00"&&tt==="18:00"):(Td===addD(Fd,+q-1)&&ft==="06:00"&&tt==="18:00");b.setAttribute("aria-pressed",on);});
+  document.querySelectorAll("#bPre [data-p]").forEach(b=>{const p=b.dataset.p,on=p==="half"?(Fd===Td&&ft==="08:00"&&tt==="13:00"):(Td===addD(Fd,+p-1)&&ft==="08:00"&&tt==="18:00");b.setAttribute("aria-pressed",on);});
 }
 // owner's contact channels (set by admin in the app settings)
 function ctLink(t,val){
@@ -142,7 +147,10 @@ $("#gCats").addEventListener("click",e=>{const b=e.target.closest("[data-gc]");i
 $("#gSearch").addEventListener("input",render);
 $("#bCats").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;posF=b.dataset.c;render();});
 $("#bPref").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;pref=b.dataset.v;render();});
-$("#bPre").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;const p=b.dataset.p,F=v("#bFrom")||t0;
+$("#bPre").addEventListener("click",e=>{const qb=e.target.closest("[data-q]");if(qb){const q=qb.dataset.q,F=v("#bFrom")||t0;
+    if(q==="am"){$("#bTo").value=F;$("#bFromT").value="06:00";$("#bToT").value="12:00";}else if(q==="pm"){$("#bTo").value=F;$("#bFromT").value="12:00";$("#bToT").value="18:00";}
+    else{$("#bTo").value=addD(F,+q-1);$("#bFromT").value="06:00";$("#bToT").value="18:00";}render();return;}
+  const b=e.target.closest("[data-p]");if(!b)return;const p=b.dataset.p,F=v("#bFrom")||t0;
   if(p==="half"){$("#bTo").value=F;$("#bFromT").value="08:00";$("#bToT").value="13:00";}else{$("#bTo").value=addD(F,+p-1);$("#bFromT").value="08:00";$("#bToT").value="18:00";}render();});
 ["#bName","#bPhone","#bOrgIn","#bLine","#bEmail","#bSearch","#bFrom","#bTo","#bFromT","#bToT","#bAvail","#bTitle","#bPlace"].forEach(id=>$(id).addEventListener("input",e=>{
   if(id==="#bFrom"&&$("#bTo").value<$("#bFrom").value)$("#bTo").value=$("#bFrom").value;e.target.classList.remove("err");render();}));
