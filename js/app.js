@@ -23,7 +23,7 @@ function save(){
 }
 function rowsOf(st){
   const r={items:{},jobs:{},checks:{},loans:{},settings:null};
-  (st.items||[]).forEach(i=>r.items[i.id]={id:i.id,name:i.name,cat:i.cat||"อื่น ๆ",code:i.code});
+  (st.items||[]).forEach(i=>r.items[i.id]=Object.assign({id:i.id,name:i.name,cat:i.cat||"อื่น ๆ",code:i.code},(+i.qty>1)?{qty:Math.min(999,Math.round(+i.qty))}:{}));
   (st.jobs||[]).forEach(j=>{r.jobs[j.id]={id:j.id,name:j.name,created:Math.round(j.created||0),item_ids:j.itemIds||null,day:j.day||null,day_end:j.dayEnd||null,call_time:j.callT||null,wrap_time:j.wrapT||null,meta:j.meta||{}};
     ["out","in"].forEach(k=>Object.keys(j[k]||{}).forEach(iid=>{r.checks[j.id+"|"+iid+"|"+k]={job_id:j.id,item_id:iid,kind:k,at:Math.round(j[k][iid])};}));});
   (st.loans||[]).forEach(l=>{r.loans[l.id]={id:l.id,status:l.status,from_day:l.from||null,to_day:l.to||null,items:l.items||[],data:l};});
@@ -67,7 +67,7 @@ async function pullAll(){
   const q=t=>sb.from(t).select("*");
   const [it,jb,ck,ln,st,rq]=await Promise.all([q("items"),q("jobs"),q("checks"),q("loans"),q("settings"),sb.from("requests").select("*").eq("status","pending").order("created_at")]);
   for(const r of [it,jb,ck,ln,st])if(r.error)throw r.error;
-  const items=it.data.map(r=>({id:r.id,name:r.name,cat:r.cat,code:r.code})).sort((a,b)=>String(a.code).localeCompare(String(b.code),"en",{numeric:true}));
+  const items=it.data.map(r=>Object.assign({id:r.id,name:r.name,cat:r.cat,code:r.code},(+r.qty>1)?{qty:+r.qty}:{})).sort((a,b)=>String(a.code).localeCompare(String(b.code),"en",{numeric:true}));
   const jobs=jb.data.map(r=>({id:r.id,name:r.name,created:Number(r.created)||0,itemIds:r.item_ids||null,day:r.day||"",dayEnd:r.day_end||"",callT:r.call_time||"",wrapT:r.wrap_time||"",meta:r.meta&&Object.keys(r.meta).length?r.meta:undefined,out:{},in:{}})).sort((a,b)=>b.created-a.created);
   const jm={};jobs.forEach(j=>jm[j.id]=j);
   ck.data.forEach(c=>{const j=jm[c.job_id];if(j)j[c.kind][c.item_id]=Number(c.at);});
@@ -333,7 +333,7 @@ function renderGear(){
   $("#gCount").textContent=S.items.length||"";
   const q=$("#gSearch").value.trim().toLowerCase();
   const items=S.items.filter(i=>!q||i.name.toLowerCase().includes(q)||i.code.toLowerCase().includes(q));
-  $("#gearBody").innerHTML=items.length?`<div class="items">${items.map(i=>`<div class="grow"><div class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}</code> <span class="pill"><i class="swatch" style="background:${catColor(i.cat||"อื่น ๆ")}"></i>${esc(i.cat||"อื่น ๆ")}</span></div>
+  $("#gearBody").innerHTML=items.length?`<div class="items">${items.map(i=>`<div class="grow"><div class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}</code>${(+i.qty>1)?` <span class="pill" style="color:var(--blue)">มี ${+i.qty} ชิ้น</span>`:""} <span class="pill"><i class="swatch" style="background:${catColor(i.cat||"อื่น ๆ")}"></i>${esc(i.cat||"อื่น ๆ")}</span></div>
     <button class="iconbtn admin-only" data-edit="${i.id}" aria-label="แก้ ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>
     <button class="iconbtn admin-only" data-del="${i.id}" aria-label="ลบ ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join("")}</div>`
     :`<div class="empty"><p>${q?"ไม่พบอุปกรณ์ที่ค้นหา":"ยังไม่มีอุปกรณ์ เพิ่มชิ้นแรกด้านบน"}</p></div>`;
@@ -424,9 +424,9 @@ $("#listBody").addEventListener("click",e=>{
 $("#pickBtn").onclick=()=>{picking=!picking;renderList();};
 $("#resetBtn").onclick=async()=>{if(await confirmSheet("ล้างการเช็ก"+(S.mode==="out"?"ออกกอง":"เก็บกลับ")+"?","ของงาน "+job().name+" ทั้งหมด","ล้างการเช็ก",true)){job()[S.mode]={};save();render();}};
 
-function addItem(name,cat,code){code=norm(code)||nextCode();if(byCode(code)){toast("รหัส "+code+" ถูกใช้แล้ว");return false;}S.items.push({id:uid(),name:name.trim(),cat:(cat||"").trim()||"อื่น ๆ",code});return true;}
+function addItem(name,cat,code,qty){code=norm(code)||nextCode();if(byCode(code)){toast("รหัส "+code+" ถูกใช้แล้ว");return false;}const it={id:uid(),name:name.trim(),cat:(cat||"").trim()||"อื่น ๆ",code};const q=Math.min(999,Math.max(1,parseInt(qty)||1));if(q>1)it.qty=q;S.items.push(it);return true;}
 $("#gAdd").onclick=()=>{const n=$("#gName").value.trim();if(!n){$("#gName").focus();return;}
-  if(addItem(n,$("#gCat").value,$("#gCode").value)){save();toast("เพิ่ม "+n);$("#gName").value="";$("#gCode").value="";$("#gName").focus();renderGear();renderHeader();}};
+  if(addItem(n,$("#gCat").value,$("#gCode").value,$("#gQty").value)){save();toast("เพิ่ม "+n);$("#gName").value="";$("#gCode").value="";$("#gQty").value="";$("#gName").focus();renderGear();renderHeader();}};
 $("#bulkAdd").onclick=()=>{let a=0;$("#bulk").value.split(/\n/).forEach(l=>{const[n,c,q]=l.split(",").map(s=>(s||"").trim());if(!n)return;const k=Math.min(Math.max(parseInt(q)||1,1),50);for(let x=1;x<=k;x++)if(addItem(k>1?n+" #"+x:n,c,""))a++;});
   if(a){save();$("#bulk").value="";toast("เพิ่ม "+a+" ชิ้น");renderGear();renderHeader();}};
 $("#gSearch").oninput=renderGear;
@@ -436,10 +436,10 @@ $("#gearBody").addEventListener("click",async e=>{
     if(!await confirmSheet("ลบ "+it.name+"?","ป้าย "+it.code+" จะสแกนไม่เจออีก","ลบอุปกรณ์",true))return;
     S.items=S.items.filter(i=>i.id!==it.id);S.jobs.forEach(j=>{if(j.itemIds)j.itemIds=j.itemIds.filter(x=>x!==it.id);delete j.out[it.id];delete j.in[it.id];});save();render();}
   if(ed){const it=S.items.find(i=>i.id===ed.dataset.edit);
-    sheet({html:`<h3>แก้อุปกรณ์</h3><input type="text" id="eN" value="${esc(it.name)}" aria-label="ชื่อ"><input type="text" id="eC" value="${esc(it.cat)}" list="catList" aria-label="หมวด"><input type="text" id="eK" value="${esc(it.code)}" aria-label="รหัส" style="font-family:var(--f-code)"><p class="note">เปลี่ยนรหัสแล้วต้องพิมพ์ป้ายใหม่</p><div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">บันทึก</button></div>`,
+    sheet({html:`<h3>แก้อุปกรณ์</h3><input type="text" id="eN" value="${esc(it.name)}" aria-label="ชื่อ"><input type="text" id="eC" value="${esc(it.cat)}" list="catList" aria-label="หมวด"><input type="text" id="eK" value="${esc(it.code)}" aria-label="รหัส" style="font-family:var(--f-code)"><label class="f">จำนวนที่มี (ใช้ป้ายเดียวกัน)<input type="number" id="eQ" min="1" max="999" value="${Math.max(1,+it.qty||1)}" inputmode="numeric"></label><p class="note">เปลี่ยนรหัสแล้วต้องพิมพ์ป้ายใหม่</p><div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">บันทึก</button></div>`,
       bind:(el,close)=>{el.querySelector('[data-v="0"]').onclick=()=>close();el.querySelector('[data-v="1"]').onclick=()=>{
         const k=norm(el.querySelector("#eK").value);if(!k)return;if(k!==norm(it.code)&&byCode(k)){toast("รหัส "+k+" ถูกใช้แล้ว");return;}
-        const IT=S.items.find(x=>x.id===it.id)||it;IT.name=el.querySelector("#eN").value.trim()||IT.name;IT.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";IT.code=k;save();render();close();return;it.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";it.code=k;save();render();close();};}});}
+        const IT=S.items.find(x=>x.id===it.id)||it;IT.name=el.querySelector("#eN").value.trim()||IT.name;IT.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";IT.code=k;const q=Math.min(999,Math.max(1,parseInt(el.querySelector("#eQ").value)||1));if(q>1)IT.qty=q;else delete IT.qty;save();render();close();return;it.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";it.code=k;save();render();close();};}});}
 });
 
 /* ---------- files ---------- */
@@ -774,6 +774,7 @@ function getLogo(){const src=ST().logo;if(!src)return Promise.resolve(null);if(s
   return new Promise(r=>{const i=new Image();i.onload=()=>{logoImg=i;logoSrc=src;r(i);};i.onerror=()=>r(null);i.src=src;});}
 function shrinkImage(file,max){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height));const c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);res(c.toDataURL("image/png"));};i.onerror=rej;i.src=fr.result;};fr.onerror=rej;fr.readAsDataURL(file);});}
 
+const ctRow=c=>`<div class="row ctrow" style="gap:6px;margin-bottom:6px"><input type="text" class="ctt" list="ctTypes" value="${esc(c.t)}" placeholder="ช่องทาง" aria-label="ชื่อช่องทาง" style="flex:0 0 34%"><input type="text" class="ctv" value="${esc(c.v)}" placeholder="เบอร์ / ไอดี / ลิงก์" aria-label="รายละเอียด"><button type="button" class="iconbtn" data-ctdel aria-label="ลบช่องทาง">×</button></div>`;
 function openSettings(){
   const t=ST();
   sheet({html:`<h3>ตั้งค่าเอกสารและป้าย</h3>
@@ -782,6 +783,11 @@ function openSettings(){
     <label class="f">ฝ่าย / บรรทัดรอง<input type="text" id="sDept" value="${esc(t.dept)}"></label>
     <label class="f">เบอร์ติดต่อ<input type="text" id="sPhone" value="${esc(t.phone)}" inputmode="tel"></label>
     <div class="logoPrev"><img id="sLogoImg" alt="โลโก้" ${t.logo?`src="${t.logo}"`:"hidden"}><label class="btn soft sm" for="sLogo">${t.logo?"เปลี่ยนโลโก้":"เพิ่มโลโก้"}</label><input type="file" id="sLogo" accept="image/*" class="vh"><button class="btn danger sm" id="sLogoDel" ${t.logo?"":"hidden"}>ลบโลโก้</button></div>
+    <h4>ช่องทางติดต่อ (แสดงในหน้าขอยืม)</h4>
+    <div id="sCts">${(Array.isArray(t.contacts)&&t.contacts.length?t.contacts:[{t:"โทร",v:t.phone||""}]).map(c=>ctRow(c)).join("")}</div>
+    <datalist id="ctTypes"><option value="โทร"><option value="LINE"><option value="อีเมล"><option value="Facebook"><option value="Instagram"><option value="เว็บไซต์"><option value="ที่อยู่รับของ"></datalist>
+    <button type="button" class="btn soft sm" id="sCtAdd" style="margin-top:6px">+ เพิ่มช่องทาง</button>
+    <label class="f">ข้อความถึงคนยืม<input type="text" id="sCtNote" value="${esc(t.contactNote||"")}" placeholder="เช่น รับของได้ จ–ส 10:00–19:00"></label>
     <h4>ข้อความบนป้ายทางการ</h4>
     <label class="f">หัวป้ายด้านขวา<input type="text" id="sHead" value="${esc(t.tagHead)}"></label>
     <label class="f">ท้ายป้าย (ใส่ {phone} แทนเบอร์)<input type="text" id="sFoot" value="${esc(t.tagFoot)}"></label>
@@ -798,12 +804,15 @@ function openSettings(){
     el.querySelector("#sLogo").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
       try{logo=await shrinkImage(f,360);const im=el.querySelector("#sLogoImg");im.src=logo;im.hidden=false;el.querySelector("#sLogoDel").hidden=false;}catch(err){toast("เปิดรูปนี้ไม่ได้");}});
     el.querySelector("#sLogoDel").onclick=()=>{logo="";el.querySelector("#sLogoImg").hidden=true;el.querySelector("#sLogoDel").hidden=true;};
+    el.querySelector("#sCtAdd").onclick=()=>{el.querySelector("#sCts").insertAdjacentHTML("beforeend",ctRow({t:"",v:""}));};
+    el.querySelector("#sCts").addEventListener("click",e=>{const x=e.target.closest("[data-ctdel]");if(x)x.parentElement.remove();});
     el.querySelector('[data-v="0"]').onclick=()=>close();
     el.querySelector('[data-v="1"]').onclick=()=>{
       const v=id=>el.querySelector(id).value.trim();
+      const contacts=[...el.querySelectorAll("#sCts .ctrow")].map(r=>({t:r.querySelector(".ctt").value.trim(),v:r.querySelector(".ctv").value.trim()})).filter(c=>c.v).slice(0,12);
       setST({org:v("#sOrg"),dept:v("#sDept"),phone:v("#sPhone"),logo,tagHead:v("#sHead"),tagFoot:v("#sFoot"),tagNote:v("#sNote"),
         docTitle:v("#sTitle")||DEF.docTitle,docSub:v("#sSub"),docPrefix:v("#sPre")||"EQ",sig:[0,1,2,3].map(k=>v("#sSig"+k)||DEF.sig[k]),
-        colTime:el.querySelector("#sCT").checked,colNote:el.querySelector("#sCN").checked,colCat:el.querySelector("#sCC").checked});
+        contacts,contactNote:v("#sCtNote"),colTime:el.querySelector("#sCT").checked,colNote:el.querySelector("#sCN").checked,colCat:el.querySelector("#sCC").checked});
       close();render();toast("บันทึกการตั้งค่าแล้ว");};
   }});
 }
@@ -1051,6 +1060,10 @@ const isOver=l=>l.status==="out"&&!!l.to&&Date.now()>lTo(l);
 const jobRange=j=>j.day?[j.day,jEnd(j)]:null;
 const jobGear=j=>j.itemIds?j.itemIds.slice():Object.keys(j.out||{});
 const itemName=id=>(S.items.find(i=>i.id===id)||{}).name||"(ลบแล้ว)";
+const qtyOf=id=>Math.max(1,+((S.items.find(i=>i.id===id)||{}).qty)||1);
+const xq=(m,id)=>{const n=+((m||{})[id])||1;return n>1?" ×"+n:"";};
+const PREF={line:"LINE",email:"อีเมล",phone:"โทร"};
+function contactKv(c){c=c||{};return (c.line?`<div><span>LINE</span><b>${esc(c.line)}</b></div>`:"")+(c.email?`<div><span>อีเมล</span><b>${esc(c.email)}</b></div>`:"")+(c.pref?`<div><span>สะดวกให้ติดต่อทาง</span><b>${esc(PREF[c.pref]||c.pref)}</b></div>`:"");}
 const fT=ts=>{const d=new Date(ts);return pad2(d.getHours())+":"+pad2(d.getMinutes());};
 const fDT=ts=>fD(dstr(new Date(ts)))+" "+fT(ts);
 const tSpan=(a,b)=>dstr(new Date(a))===dstr(new Date(b))?fD(dstr(new Date(a)))+" "+fT(a)+"–"+fT(b):fDT(a)+" → "+fDT(b);
@@ -1245,10 +1258,11 @@ async function loanDetail(l){
     :`<div class="count soon"><span>${l.status==="approved"?"รอรับของ · เหลือเวลาถึงกำหนดคืน":"เหลือเวลาถึงกำหนดคืน"}</span><b>${durTxt(due-now)}</b></div>`;
   sheet({html:`<h3>${esc(l.name||"ผู้ยืม")}${l.org?` · ${esc(l.org)}`:""}</h3>
     ${cnt}
-    <div class="kv"><div><span>เบอร์</span><b>${esc(l.phone||"–")}</b></div><div><span>รับของ</span><b>${fDT(lFrom(l))}</b></div><div><span>กำหนดคืน</span><b>${fDT(due)}</b></div><div><span>ระยะเวลา</span><b>${durTxt(due-lFrom(l))}</b></div>${l.note?`<div><span>หมายเหตุ</span><b>${esc(l.note)}</b></div>`:""}</div>
+    <div class="kv"><div><span>เบอร์</span><b>${esc(l.phone||"–")}</b></div>${contactKv(l.contact)}<div><span>รับของ</span><b>${fDT(lFrom(l))}</b></div><div><span>กำหนดคืน</span><b>${fDT(due)}</b></div><div><span>ระยะเวลา</span><b>${durTxt(due-lFrom(l))}</b></div>${l.note?`<div><span>หมายเหตุ</span><b>${esc(l.note)}</b></div>`:""}</div>
     <div class="gh">ไทม์ไลน์</div><div class="steps">${loanSteps(l)}</div>
     <div class="gh">อุปกรณ์ ${(l.items||[]).length} ชิ้น</div>
-    <div class="ilist">${(l.items||[]).map(id=>{const it=S.items.find(i=>i.id===id);return `<div><span>${esc(it?it.name:"(ลบแล้ว)")}</span><code>${esc(it?it.code:"")}</code></div>`;}).join("")}</div>
+    <div class="ilist">${(l.items||[]).map(id=>{const it=S.items.find(i=>i.id===id);return `<div><span>${esc(it?it.name:"(ลบแล้ว)")}${xq(l.qty,id)}</span><code>${esc(it?it.code:"")}</code></div>`;}).join("")}</div>
+    ${l.reply?`<div class="gh">ข้อความถึงผู้ยืม</div><div class="kv"><div><b style="text-align:left">${esc(l.reply)}</b></div></div>`:""}
     ${sig?`<div class="gh">ลายเซ็นผู้ยืม</div><div class="sigimg"><img src="${sig}" alt="ลายเซ็น"></div>`:""}
     <div id="ldSig"></div>
     <div class="acts">${["approved","out"].includes(l.status)?`<button class="btn soft" data-a="ext">ขยายเวลา</button>`:""}${l.status==="approved"?`<button class="btn tape" data-a="out">ส่งมอบของแล้ว</button>`:""}${l.status==="out"?`<button class="btn tape" data-a="ret">รับคืนแล้ว</button>`:""}</div>
@@ -1290,17 +1304,30 @@ function scheduleCatalog(){}
 async function syncReq(l){if(!l.ref||!l.ref.reqId||!sb)return;try{await must(sb.from("requests").update({status:l.status==="returned"?"returned":l.status,updated_at:new Date().toISOString()}).eq("id",l.ref.reqId));}catch(e){}}
 function reqDetail(id){
   const d=reqRows.find(x=>x.id===id);if(!d)return;
-  const items=d.items||[];const ra=tsOf(d.from_day,d.from_time||"09:00"),rb=tsOf(d.to_day,d.to_time||"18:00");const busy=items.filter(i=>conflicts(i,ra,rb).length);
+  const items=d.items||[],qm=d.qty||{};const ra=tsOf(d.from_day,d.from_time||"09:00"),rb=tsOf(d.to_day,d.to_time||"18:00");const busy=items.filter(i=>conflicts(i,ra,rb).length);
+  const alts=S.items.filter(i=>!items.includes(i.id)&&!conflicts(i.id,ra,rb).length);
+  const altSel=new Set();
   sheet({html:`<h3>คำขอยืมจาก ${esc(d.name)}</h3>
-    <div class="kv"><div><span>เบอร์</span><b>${esc(d.phone||"–")}</b></div><div><span>สังกัด</span><b>${esc(d.org||"–")}</b></div><div><span>รับของ</span><b>${fDT(ra)}</b></div><div><span>คืนของ</span><b>${fDT(rb)}</b></div>${d.note?`<div><span>หมายเหตุ</span><b>${esc(d.note)}</b></div>`:""}</div>
-    <div class="gh">อุปกรณ์ ${items.length} ชิ้น${busy.length?` · <span style="color:var(--orange)">ไม่ว่าง ${busy.length} ชิ้น</span>`:""}</div>
-    <div class="ilist">${items.map(i=>{const c=conflicts(i,ra,rb);return `<div><span>${esc(itemName(i))}</span>${c.length?`<small style="color:var(--orange)">${esc(c[0])}</small>`:""}</div>`;}).join("")}</div>
+    <div class="kv"><div><span>เบอร์</span><b>${esc(d.phone||"–")}</b></div>${contactKv(d.contact)}<div><span>สังกัด</span><b>${esc(d.org||"–")}</b></div><div><span>รับของ</span><b>${fDT(ra)}</b></div><div><span>คืนของ</span><b>${fDT(rb)}</b></div>${d.note?`<div><span>หมายเหตุ</span><b>${esc(d.note)}</b></div>`:""}</div>
+    <div class="gh">อุปกรณ์ ${items.length} รายการ${busy.length?` · <span style="color:var(--orange)">ไม่ว่าง ${busy.length} รายการ</span>`:""}</div>
+    <div class="ilist">${items.map(i=>{const c=conflicts(i,ra,rb);return `<div><span>${esc(itemName(i))}${xq(qm,i)}${qtyOf(i)>1?` <small style="color:var(--label2)">(มี ${qtyOf(i)})</small>`:""}</span>${c.length?`<small style="color:var(--orange)">${esc(c[0])}</small>`:""}</div>`;}).join("")}</div>
+    <div class="gh">เหตุผล / ข้อความถึงผู้ยืม</div>
+    <div class="qreply">${["พร้อมให้ยืม มารับตามเวลาได้เลย","ของไม่ว่างช่วงนี้","ติดงานถ่ายของทีม","ขอเอกสาร/มัดจำก่อนรับของ"].map(q=>`<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+    <textarea id="rqReply" placeholder="ผู้ยืมจะเห็นข้อความนี้ในหน้าขอยืม" style="min-height:70px"></textarea>
+    ${alts.length?`<div class="gh">เสนอของที่ยืมได้แทน <span>ว่างช่วงนี้ ${alts.length} รายการ</span></div><div class="altpick">${alts.map(i=>`<button type="button" data-alt="${i.id}" aria-pressed="false">${esc(i.name)}</button>`).join("")}</div>`:""}
     <div class="acts"><button class="btn danger" data-a="no">ไม่อนุมัติ</button><button class="btn tape" data-a="ok">อนุมัติ</button></div>`,
-  bind:(el,close)=>{el.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{
-    const ok=b.dataset.a==="ok";b.disabled=true;
-    try{await must(sb.from("requests").update({status:ok?"approved":"rejected",updated_at:new Date().toISOString()}).eq("id",id));}catch(e){toast("ตอบคำขอไม่สำเร็จ");b.disabled=false;return;}
+  bind:(el,close)=>{
+    const ta=el.querySelector("#rqReply");
+    el.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ta.value=ta.value?ta.value.replace(/\s*$/,"")+" "+b.dataset.q:b.dataset.q;ta.focus();});
+    el.querySelectorAll("[data-alt]").forEach(b=>b.onclick=()=>{const k=b.dataset.alt;altSel.has(k)?altSel.delete(k):altSel.add(k);b.setAttribute("aria-pressed",altSel.has(k));});
+    el.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{
+    const ok=b.dataset.a==="ok";const reply=ta.value.trim().slice(0,500),alt=[...altSel];
+    if(!ok&&!reply&&!alt.length){toast("ใส่เหตุผลหรือเสนอของแทน ให้ผู้ยืมรู้");ta.focus();return;}
+    b.disabled=true;
+    try{await must(sb.from("requests").update({status:ok?"approved":"rejected",reply,alt,updated_at:new Date().toISOString()}).eq("id",id));}catch(e){toast(/reply|alt|column/i.test(e.message||"")?"ต้องรันไฟล์อัปเดตฐานข้อมูลก่อน (update-2)":"ตอบคำขอไม่สำเร็จ");b.disabled=false;return;}
     d.status=ok?"approved":"rejected";
-    if(ok){loans().unshift({id:"r_"+id,name:d.name,phone:d.phone,org:d.org||"",note:d.note||"",from:d.from_day,fromT:d.from_time||"09:00",to:d.to_day,toT:d.to_time||"18:00",log:[{k:"request",at:Date.parse(d.created_at)||Date.now()},{k:"approve",at:Date.now(),by:ME_EMAIL}],items:items.filter(i=>S.items.some(x=>x.id===i)),status:"approved",src:"link",ref:{reqId:id},createdAt:Date.parse(d.created_at)||Date.now()});save();}
+    if(ok){const its=items.filter(i=>S.items.some(x=>x.id===i)),q={};its.forEach(i=>{if(+qm[i]>1)q[i]=+qm[i];});
+      loans().unshift({id:"r_"+id,name:d.name,phone:d.phone,org:d.org||"",note:d.note||"",contact:d.contact||{},reply,qty:q,from:d.from_day,fromT:d.from_time||"09:00",to:d.to_day,toT:d.to_time||"18:00",log:[{k:"request",at:Date.parse(d.created_at)||Date.now()},{k:"approve",at:Date.now(),by:ME_EMAIL}],items:its,status:"approved",src:"link",ref:{reqId:id},createdAt:Date.parse(d.created_at)||Date.now()});save();}
     close();render();toast(ok?"อนุมัติแล้ว":"แจ้งไม่อนุมัติแล้ว");
   });}});
 }

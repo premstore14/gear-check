@@ -132,6 +132,7 @@
     <div class="form admin-only">
       <input type="text" id="gName" placeholder="ชื่อ เช่น Sony FX6 Body" aria-label="ชื่ออุปกรณ์">
       <input type="text" id="gCat" placeholder="หมวด เช่น กล้อง เลนส์ แบต" list="catList" aria-label="หมวด">
+      <input type="number" id="gQty" min="1" max="999" placeholder="จำนวน (เว้นว่าง = 1 ชิ้น)" inputmode="numeric" aria-label="จำนวน">
       <datalist id="catList"></datalist>
       <div class="row">
         <input type="text" id="gCode" placeholder="รหัส (เว้นว่างได้)" autocapitalize="characters" aria-label="รหัส" style="font-family:var(--f-code)">

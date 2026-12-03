@@ -115,3 +115,29 @@ body.pub{font-size:16px;padding-bottom:calc(84px + env(safe-area-inset-bottom,0p
   .mbar{display:none}
   .step{padding:22px 24px}
 }
+.bhero .ht{flex:1;min-width:0}
+.hcontact{flex:none}
+.pref{margin:0}
+.owner{background:var(--card);border:.5px solid var(--sep);border-radius:18px;padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05)}
+.owner h3{margin:0 0 4px;font-size:17px;font-weight:600}
+.owner .on{margin:0 0 12px;font-size:13px;color:var(--label2)}
+.ct{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:.5px solid var(--sep);font-size:14px}
+.ct:first-of-type{border-top:0}
+.ct i{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--blue)}
+.ct i.line{background:#06C755}.ct i.mail{background:var(--orange)}.ct i.fb{background:#1877F2}.ct i.ig{background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)}.ct i.map{background:var(--red)}
+.ct .cv{flex:1;min-width:0}
+.ct .cv small{display:block;font-size:12px;color:var(--label2)}
+.ct .cv a,.ct .cv b{display:block;font-weight:600;color:var(--label);text-decoration:none;overflow-wrap:anywhere}
+.ct .cv a:hover{color:var(--blue)}
+.ct button{flex:none;border:0;background:var(--fill);color:var(--blue);font:inherit;font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;cursor:pointer}
+.tile .qtyinfo{font-size:12px;color:var(--label2)}
+.step-q{display:flex;align-items:center;gap:4px;margin-top:4px}
+.step-q button{width:30px;height:30px;border-radius:9px;border:0;background:var(--card);color:var(--blue);font-size:18px;font-weight:600;cursor:pointer;box-shadow:inset 0 0 0 1px var(--sep)}
+.step-q button:disabled{opacity:.35;cursor:default}
+.step-q b{min-width:30px;text-align:center;font-variant-numeric:tabular-nums;padding:0!important;font-size:15px}
+.reply{display:block;margin-top:8px;font-size:13px;line-height:1.4;background:var(--fill);border-radius:10px;padding:8px 10px;white-space:normal;color:var(--label)}
+.reply em{display:block;font-style:normal;font-size:12px;color:var(--label2);font-weight:600;margin-bottom:2px}
+.reply.alt{background:color-mix(in srgb,var(--green) 12%,transparent)}
+.mine .ag{align-items:flex-start}
+.mine .ag .t small{white-space:normal}
+.mine .ag .t{min-width:0}

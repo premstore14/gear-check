@@ -20,7 +20,8 @@
 <div class="bw">
   <header class="bhero">
     <span class="blogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8"/></svg></span>
-    <div><h1>ขอยืมอุปกรณ์</h1><p id="bOrg">กรอก 3 ขั้นตอน แล้วส่งคำขอ ไม่ต้องสมัครสมาชิก</p></div>
+    <div class="ht"><h1>ขอยืมอุปกรณ์</h1><p id="bOrg">กรอก 3 ขั้นตอน แล้วส่งคำขอ ไม่ต้องสมัครสมาชิก</p></div>
+    <button type="button" class="btn soft sm hcontact" id="bGoContact" hidden>ติดต่อเจ้าของ</button>
   </header>
 
   <div class="bgrid">
@@ -30,7 +31,10 @@
         <div class="fields">
           <label class="fld"><span>ชื่อ–นามสกุล <em>*</em></span><input type="text" id="bName" placeholder="เช่น สมชาย ใจดี" autocomplete="name"></label>
           <label class="fld"><span>เบอร์โทร <em>*</em></span><input type="tel" id="bPhone" placeholder="08x-xxx-xxxx" inputmode="tel" autocomplete="tel"></label>
+          <label class="fld"><span>LINE ID</span><input type="text" id="bLine" placeholder="ไม่บังคับ" autocomplete="off"></label>
+          <label class="fld"><span>อีเมล</span><input type="text" id="bEmail" placeholder="ไม่บังคับ" inputmode="email" autocomplete="email"></label>
           <label class="fld wide"><span>สังกัด / โปรเจกต์</span><input type="text" id="bOrgIn" placeholder="ไม่บังคับ"></label>
+          <div class="fld wide"><span>สะดวกให้ติดต่อกลับทาง</span><div class="presets pref" id="bPref" role="group" aria-label="ช่องทางติดต่อกลับ"><button type="button" data-v="phone" aria-pressed="true">โทร</button><button type="button" data-v="line" aria-pressed="false">LINE</button><button type="button" data-v="email" aria-pressed="false">อีเมล</button></div></div>
         </div>
       </section>
 
@@ -68,6 +72,7 @@
     </main>
 
     <aside class="bside">
+      <div class="owner" id="bOwner" hidden></div>
       <div class="sum" id="bSum">
         <h3>สรุปคำขอ</h3>
         <div class="srow"><span>ผู้ยืม</span><b id="sWho">–</b></div>

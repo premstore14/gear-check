@@ -512,3 +512,9 @@ input[type=time]{border:0;background:transparent;font-size:17px;color:var(--labe
 @media (min-width: 1500px) {
   #tab-scan { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
 }
+/* request reply: quick reasons + alternative picker */
+.qreply,.altpick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.qreply button,.altpick button{border:0;background:var(--fill);color:var(--label);font:inherit;font-size:13px;padding:6px 12px;border-radius:99px;cursor:pointer}
+.altpick button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.altpick{max-height:180px;overflow-y:auto}
+.ctrow .iconbtn{flex:none;font-size:20px}
