@@ -21,7 +21,7 @@
 - HTML/CSS/JS ล้วน ไม่มี build step (ไม่มี npm, ไม่มี framework) ไฟล์ static ทั้งหมด
 - supabase-js 2.110.0 (UMD จาก jsDelivr), html5-qrcode 2.3.8, zxing-wasm 2.1.2, JsBarcode 3.11.6, qrcodejs 1.0.0, JSZip 3.10.1, html2canvas 1.4.1, jsPDF 2.5.1
 - ฟอนต์: ระบบ Apple ก่อน แล้ว fallback IBM Plex Sans Thai (Google Fonts) สำหรับ Windows
-- Service worker `sw.js` — **ทุกครั้งที่แก้ไฟล์ ให้เพิ่มเลข CACHE (`gearcheck-vNN`)** ตอนนี้ v22
+- Service worker `sw.js` — **ทุกครั้งที่แก้ไฟล์ ให้เพิ่มเลข CACHE (`gearcheck-vNN`)** ตอนนี้ v23
 
 ## 4. โครงสร้างไฟล์
 ```
@@ -87,3 +87,17 @@ Playwright + mock supabase-js (เก็บใน localStorage) และ Postgr
 - ตอบสั้น ตรงประเด็น ภาษาไทย
 - ชอบ UI ทันสมัยสไตล์ Apple มีเอกลักษณ์ ใช้งานบนคอมได้ดี
 - ทุกครั้ง: ทดสอบก่อน push, เพิ่มเลข cache ใน sw.js, บอกว่าต้องรัน SQL ไหม
+
+## 11. อัปเดต Workflow แยกทีมและป้าย Unique
+- `js/workflow.js` เป็นกฎร่วมของแอปหลักและลิงก์ทีมงาน โหลดก่อน app.js/crew.js
+- `crew_jobs.workflow_type`: production / post / full; `production_stage`: plan/prep/shoot/handoff/done; `post_stage`: waiting/edit/review/delivery/done
+- `stage` เดิมยังอยู่เพื่อรองรับ client เก่าและการกรองงาน มี trigger `sync_crew_workflow` คำนวณจากขั้นตอนแยกทีม
+- `crew_assign.department`: production / post / both (งานเก่าเป็น both)
+- `tasks[].department`: production / post / shared (รายการเก่าที่ไม่มีค่านี้ถือเป็น shared)
+- `crew_me` กรองรายการตามทีม และ `crew_task` ตรวจ token, การรับงาน, ทีม, ผู้รับผิดชอบ, สถานะยกเลิก ก่อนบันทึก
+- `supabase/update-7-workflows.sql` รันก่อน frontend v23 และต่อท้าย schema.sql แล้ว งานเก่าเก็บสถานะและรายการเดิมครบ
+- บอร์ดติดตามแยกทีม แต่วันเวลาจองคิวยังคงอยู่ระดับงาน กำหนดส่งรายการตั้งแยกกันได้
+- `js/labels-unique.js`: renderer ป้ายใหม่แบบสเลต ขาวดำล้วน มี quiet zone และ PNG pHYs ตามความละเอียดเครื่อง; preview/ดาวน์โหลดใช้ renderer เดียวกัน
+- สไตล์ป้าย `unique` เป็นค่าเริ่มต้นสำหรับเครื่องที่ยังไม่เคยเลือกสไตล์ ตัวเลือกเดิมยังอยู่
+- ตรวจด้วย Node (`tests/workflow.test.cjs`), Playwright + mock Supabase (1440/390px + dark), Postgres ผ่าน PGlite (schema/migration รันซ้ำ + สิทธิ์ RPC), jsQR/ZXing ถอดรหัส PNG ที่ส่งออกจริงทั้งสองขนาด
+

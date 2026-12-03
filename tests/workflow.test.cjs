@@ -1,0 +1,23 @@
+// Run with Node.js; the application itself has no build or npm dependencies.
+const assert=require('node:assert/strict');
+require('../js/workflow.js');const W=globalThis.GearWorkflow;
+const full={workflow_type:'full',production_stage:'done',post_stage:'edit',tasks:[]};
+assert.equal(W.complete(full),false);
+assert.equal(W.stage(full,'production'),'done');assert.equal(W.stage(full,'post'),'edit');
+assert.equal(W.progress(full,'production').pct,100);
+assert(W.progress(full,'post').pct<100);
+assert.equal(W.complete({...full,post_stage:'done'}),true);
+assert.equal(W.complete({workflow_type:'production',production_stage:'done',post_stage:'waiting'}),true);
+assert.equal(W.complete({workflow_type:'post',production_stage:'plan',post_stage:'done'}),true);
+assert.deepEqual(W.departments({workflow_type:'production'}),['production']);
+assert.deepEqual(W.departments({workflow_type:'post'}),['post']);
+assert.deepEqual(W.departments({}),['production','post']);
+assert.equal(W.stage({stage:'post'},'production'),'done');assert.equal(W.stage({stage:'post'},'post'),'edit');
+assert.equal(W.stage({stage:'done'},'post'),'done');
+assert.equal(W.taskDepartment({id:'legacy'}),'shared');
+assert.equal(W.tasks({tasks:[{id:'a'},{id:'b',department:'post'}]},'shared')[0].id,'a');
+assert.equal(W.eligible({department:'production'},'post'),false);
+assert.equal(W.eligible({department:'both'},'post'),true);
+assert.equal(W.eligible({department:'post'},'shared'),true);
+assert.equal(W.progress({workflow_type:'production',production_stage:'shoot',tasks:[{department:'production',done:true}]},'production').pct,99);
+console.log('PASS: separate workflow rules, explicit completion, legacy fallback, team eligibility');

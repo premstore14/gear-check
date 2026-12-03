@@ -607,6 +607,17 @@ nav.tabs .kbd{display:none}
 .cspre{margin-top:8px}.cspre summary{cursor:pointer;font-size:13px;color:var(--label2);padding:6px 0}
 .cspre pre{white-space:pre-wrap;font-family:var(--f-ui);font-size:13px;line-height:1.5;background:var(--card);border-radius:12px;padding:12px;margin:0;max-height:320px;overflow:auto}
 /* progress tracking */
+.wf-heading{display:flex;flex-direction:column;gap:4px;margin:18px 0 6px}.wf-heading small{color:var(--label2)}
+.label-error{padding:16px;color:var(--red);font:inherit;text-align:left;border:1px solid var(--red);border-radius:12px}
+.wf-panel{padding:12px;background:var(--fill);border:1px solid var(--sep);border-radius:16px;margin:10px 0}
+.wf-panel .gh{margin-top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}.wf-meter{display:block;margin:10px 0;height:6px}
+.wf-panel .note{padding:6px 10px}.wf-panel .tk{padding:9px 8px}
+.wf-panel select,.wf-assign select{max-width:150px;border:1px solid var(--sep);border-radius:8px;background:var(--card);color:var(--label);padding:7px;font:inherit;font-size:12px}
+.wf-panel .tkadd input[type=text]{flex:1 1 190px;min-width:0}.wf-panel .tkadd input{min-width:0}
+.wf-assign-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0;font-size:14px}
+.wf-board-head .chips{max-width:360px}.wf-board{grid-template-columns:repeat(5,minmax(210px,1fr))}
+.wf-board-head{margin-bottom:12px}.wf-board .kb-c:focus-visible,.wf-panel button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media(max-width:500px){.wf-panel{padding:9px}.wf-panel .tk{flex-wrap:wrap}.wf-panel .tk .t{min-width:130px}.wf-panel .tk select{margin-left:32px}.wf-panel .stg button{min-height:44px}.wf-panel .tkadd input[type=text]{flex-basis:100%}.wf-panel .tkadd select{max-width:100%;flex:1}.wf-assign select{min-height:44px}}
 .cwview{max-width:360px;margin:6px 0 12px}
 .kb{display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
 .kb-col{background:var(--fill);border-radius:16px;padding:10px;min-height:160px;display:flex;flex-direction:column;gap:8px}
@@ -665,3 +676,4 @@ nav.tabs .kbd{display:none}
 .pk-pop .s{background:var(--blue)!important;color:#fff!important}
 .wbox .pk-btn{background:var(--card)}
 .dtv .pk-btn{background:var(--fill);min-height:34px;padding:6px 10px;font-size:15px}
+

@@ -1,6 +1,7 @@
 // Public borrow page: no login. Reads the catalog and submits requests through
 // security-definer RPCs, so this page can never touch the team's data directly.
 (function(){
+const WF=window.GearWorkflow;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M5 12l5 5 9-10"/></svg>';
@@ -22,17 +23,18 @@ function mapEmbed(place,map){const m=String(map||"").trim();let q="";const ll=m.
 const IC={clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>'};
 const span=j=>{const a=tsOf(j.from,j.ft);let e=tsOf(j.to,j.tt);if(e<=a)e+=86400000;return[a,e];};
 const live=j=>j.jstatus!=="cancelled"&&j.status!=="declined";
+const myComplete=j=>WF.departments(j).filter(dep=>!j.department||j.department==="both"||j.department===dep).every(dep=>WF.stage(j,dep)==="done");
 function lists(){const now=Date.now(),J=(ME&&ME.jobs)||[];
   return{pending:J.filter(j=>j.status==="pending"&&j.jstatus!=="cancelled"&&span(j)[1]>=now),
-         up:J.filter(j=>live(j)&&j.status==="accepted"&&span(j)[1]>=now),
-         past:J.filter(j=>span(j)[1]<now||j.jstatus==="cancelled"||j.status==="declined").sort((a,b)=>span(b)[0]-span(a)[0]).slice(0,30)};}
+         up:J.filter(j=>live(j)&&j.status==="accepted"&&(span(j)[1]>=now||!myComplete(j))),
+         past:J.filter(j=>(span(j)[1]<now&&(j.status!=="accepted"||myComplete(j)))||j.jstatus==="cancelled"||j.status==="declined").sort((a,b)=>span(b)[0]-span(a)[0]).slice(0,30)};}
 function card(j){
   const[a,e]=span(j),d=new Date(a),st=j.jstatus==="cancelled"?["งานยกเลิก","cancelled"]:j.status==="pending"?["รอคุณตอบรับ","pending"]:j.status==="accepted"?["รับงานแล้ว","accepted"]:["ปฏิเสธแล้ว","declined"];
   const past=e<Date.now(),canAct=!past&&j.jstatus!=="cancelled";
   return `<article class="jc ${j.jstatus==="cancelled"?"cancelled dim":j.status}${past?" dim":""}" id="j-${esc(j.id)}">
     <div class="dt"><small>${d.toLocaleDateString("th-TH",{month:"short"})}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("th-TH",{weekday:"short"})}</small></div>
     <div class="bd"><span class="tag ${st[1]}">${st[0]}</span>${j.jstatus==="tentative"?`<span class="tag tent">เผื่อไว้</span>`:""}
-      <h3>${esc(j.title)}</h3>
+      <h3>${esc(j.title)}</h3><div class="wf-scope">${WF.typeName(j)} · ${WF.labels[j.department||"both"]}</div>
       ${j.mycall?`<div class="mycall">เวลาเรียกของคุณ <b>${esc(j.mycall)}</b></div>`:""}
       <div class="meta"><span>${IC.clock}${tSpan(a,e)} · ${durTxt(e-a)}</span>${(j.place||(j.sheet||{}).map)?`<span>${IC.pin}<a href="${esc(mapLink(j.place,(j.sheet||{}).map))}" target="_blank" rel="noopener">${esc(j.place||"เปิดแผนที่")}</a></span>`:""}${j.client?`<span>${IC.user}${esc(j.client)}</span>`:""}</div>
       ${j.note?`<div class="note">${esc(j.note)}</div>`:""}
@@ -48,12 +50,17 @@ function card(j){
       <div class="why${openWhy===j.id?" show":""}" data-why="${esc(j.id)}"><div class="q">${["ติดงานอื่น","ไม่สบาย","ติดธุระ","เดินทางไม่สะดวก"].map(q=>`<button type="button" data-q="${q}">${q}</button>`).join("")}</div><textarea placeholder="บอกเหตุผลให้หัวหน้า (ไม่บังคับ)"></textarea><div class="acts2"><button class="btn soft" data-cancelwhy>กลับ</button><button class="btn danger" data-sendno="${esc(j.id)}">ยืนยันปฏิเสธ</button></div></div>
     </div></article>`;
 }
-const STAGES=[["plan","วางแผน"],["prep","เตรียม"],["shoot","ถ่ายทำ"],["post","โพสต์"],["review","ส่งตรวจ"],["done","ส่งงาน"]];
-function progView(j){const ts=j.tasks||[],si=Math.max(0,STAGES.findIndex(x=>x[0]===(j.stage||"plan"))),d=ts.filter(t=>t.done).length,pct=ts.length?Math.round(d/ts.length*100):Math.round(si/(STAGES.length-1)*100),today=dstr(new Date());
-  const mine=ts.filter(t=>t.mine||t.open),others=ts.filter(t=>!t.mine&&!t.open);
-  return `<div class="pv"><div class="pv-h"><span>ความคืบหน้า</span><b>${pct}%</b></div><div class="pv-st">${STAGES.map(([k,n],i)=>`<span class="${i<si?"past":i===si?"cur":""}">${n}</span>`).join("")}</div><div class="pv-bar"><i style="width:${pct}%"></i></div>
-    ${mine.length?`<div class="pv-l"><em>สิ่งที่คุณต้องทำ</em>${mine.map(t=>`<button type="button" class="pv-t${t.done?" done":""}" data-tk="${esc(j.id)}|${esc(t.id)}|${t.done?0:1}"><span class="box">${CHECK}</span><span><b>${esc(t.t)}</b>${t.due?`<small${!t.done&&t.due<today?' class="late"':""}>ส่ง ${fD(t.due)}</small>`:""}</span></button>`).join("")}</div>`:""}
-    ${others.length?`<div class="pv-l"><em>ของทีม</em>${others.map(t=>`<div class="pv-t ro${t.done?" done":""}"><span class="box">${CHECK}</span><span><b>${esc(t.t)}</b><small>${esc(t.who)}${t.due?" · ส่ง "+fD(t.due):""}</small></span></div>`).join("")}</div>`:""}</div>`;}
+function progView(j){
+  const deps=WF.departments(j).filter(dep=>!j.department||j.department==="both"||j.department===dep),today=dstr(new Date());
+  return [...deps,"shared"].map(dep=>{
+    const ts=WF.tasks(j,dep),mine=ts.filter(t=>t.mine||t.open),others=ts.filter(t=>!t.mine&&!t.open),p=dep==="shared"?null:WF.progress(j,dep);
+    if(!p&&!ts.length)return "";
+    const si=p?WF.stages[dep].findIndex(s=>s[0]===WF.stage(j,dep)):0;
+    return `<div class="pv" data-workflow="${dep}"><div class="pv-h"><span>${WF.labels[dep]}</span><b>${p?p.pct+"%":ts.length+" รายการ"}</b></div>${p?`<div class="pv-st">${WF.stages[dep].map(([k,n],i)=>`<span class="${i<si?"past":i===si?"cur":""}">${n}</span>`).join("")}</div><div class="pv-bar"><i style="width:${p.pct}%"></i></div>`:""}
+    ${mine.length?`<div class="pv-l"><em>สิ่งที่คุณต้องทำ</em>${mine.map(t=>`<button type="button" class="pv-t${t.done?" done":""}" data-tk="${esc(j.id)}|${esc(t.id)}|${t.done?0:1}" aria-pressed="${!!t.done}"><span class="box">${CHECK}</span><span><b>${esc(t.t)}</b>${t.due?`<small${!t.done&&t.due<today?' class="late"':""}>ส่ง ${fD(t.due)}</small>`:""}</span></button>`).join("")}</div>`:""}
+    ${others.length?`<div class="pv-l"><em>ของทีม</em>${others.map(t=>`<div class="pv-t ro${t.done?" done":""}"><span class="box">${CHECK}</span><span><b>${esc(t.t)}</b><small>${esc(t.who)}${t.due?" · ส่ง "+fD(t.due):""}</small></span></div>`).join("")}</div>`:""}${!ts.length?`<p class="note">ยังไม่มีรายการที่ต้องทำ</p>`:""}</div>`;
+  }).join("");
+}
 function csText(j){const sh=j.sheet||{},[a,e]=span(j),ml=mapLink(j.place,sh.map),L="━━━━━━━━━━━━",d=new Date(a).toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const sch=(sh.schedule||[]).filter(r=>r.t||r.d),team=[{name:ME.name,pos:ME.pos,call:j.mycall}].concat((j.team||[]).filter(t=>t.status!=="declined"));
   return [`🎬 CALL SHEET`,`《 ${j.title} 》`,ME.org?`by ${ME.org}`:"",L,`📅 ${d}`,`⏰ คอล ${j.ft} · เลิกประมาณ ${j.tt}`,j.place?`📍 ${j.place}`:"",ml?`🗺 แผนที่: ${ml}`:"",sh.parking?`🅿️ ที่จอดรถ: ${sh.parking}`:"",
@@ -138,4 +145,5 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
 setInterval(()=>{if(!document.hidden&&!openWhy&&!openCS)load();},60000);
 load();
 })();
+
 

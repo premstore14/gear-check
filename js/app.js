@@ -1,4 +1,5 @@
 (function(){
+const WF=window.GearWorkflow;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
@@ -176,9 +177,11 @@ function sheet(build){
     const sc=document.createElement("div");sc.className="scrim";
     sc.innerHTML=`<div class="sheet${build.wide?" wide":""}" role="dialog" aria-modal="true">${build.html}</div>`;
     document.body.appendChild(sc);
-    const close=v=>{sc.remove();res(v);};
+    const previous=document.activeElement;
+    const close=v=>{document.removeEventListener("keydown",keys);sc.remove();if(previous&&previous.isConnected)previous.focus();res(v);};
+    const keys=e=>{if(sc!==Array.from(document.querySelectorAll(".scrim")).pop())return;if(e.key==="Escape"){e.preventDefault();close(null);}else if(e.key==="Tab"){const all=Array.from(sc.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')).filter(x=>x.getClientRects().length&&!x.classList.contains("pk-src"));const first=all[0],last=all[all.length-1];if(e.shiftKey&&(document.activeElement===first||!sc.contains(document.activeElement))){e.preventDefault();last&&last.focus();}else if(!e.shiftKey&&(document.activeElement===last||!sc.contains(document.activeElement))){e.preventDefault();first&&first.focus();}}};
+    document.addEventListener("keydown",keys);
     sc.addEventListener("click",e=>{if(e.target===sc)close(null);});
-    sc.addEventListener("keydown",e=>{if(e.key==="Escape")close(null);});
     build.bind&&build.bind(sc.firstElementChild,close);
     const f=sc.querySelector("input,button");f&&f.focus();
   });
@@ -387,8 +390,8 @@ function renderLabels(){
   $$("#lType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lt===lType));
   $$("#lTarget button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tg===lTarget));
   const st=ST();$$("#lStyle button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.st===st.lblStyle));
-  $("#formalOpts").hidden=st.lblStyle!=="formal";$("#oCat").checked=st.showCat;$("#oFoot").checked=st.showFoot;
-  sizeUi();const z=getSz();const asImg=z.niim||st.lblStyle==="formal";
+  $("#formalOpts").hidden=!["formal","unique"].includes(st.lblStyle);$("#oCat").checked=st.showCat;$("#oFoot").checked=st.showFoot;
+  sizeUi();const z=getSz();const asImg=z.niim||["formal","unique"].includes(st.lblStyle);
   const fz=formalSize(z),ar=asImg?(z.niim?z.wMM/z.hMM:fz.wMM/fz.hMM):1;
   const items=labItems(),w=$("#labels");
   w.className="labs"+(asImg?" nm"+(ar>2.2?" strip":""):(lType==="bar"?" bc":""));
@@ -398,7 +401,7 @@ function renderLabels(){
   if(asImg){
     const tok=++prevTok;
     w.innerHTML=items.map(i=>`<button class="labbtn" data-lid="${i.id}" aria-label="บันทึกรูปป้าย ${esc(i.name)}"><img class="nimg" alt="ป้าย ${esc(i.code)}" style="aspect-ratio:${ar}"></button>`).join("");
-    (async()=>{for(const i of items){if(tok!==prevTok)return;const b=await labelPng(i,lType,z);if(tok!==prevTok)return;const im=w.querySelector(`[data-lid="${i.id}"] img`);if(im)im.src=URL.createObjectURL(b);}})();
+    (async()=>{for(const i of items){if(tok!==prevTok)return;try{const b=await labelPng(i,lType,z);if(tok!==prevTok)return;const im=w.querySelector(`[data-lid="${i.id}"] img`);if(im){im.onload=()=>URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(b);}}catch(e){if(tok!==prevTok)return;const button=w.querySelector(`[data-lid="${i.id}"]`);if(button){button.textContent=i.name+": "+(e.message||"สร้างป้ายไม่สำเร็จ");button.classList.add("label-error");}}}})();
     return;
   }
   w.innerHTML=items.map(i=>`<button class="labbtn" data-lid="${i.id}" aria-label="บันทึกรูปป้าย ${esc(i.name)}">${labelHtml(i)}</button>`).join("");
@@ -561,7 +564,7 @@ function sizeUi(){
     $("#labHelp").textContent="แตะที่ป้ายด้านล่างเพื่อบันทึกเฉพาะป้ายนั้น รูปทุกแบบเป็น PNG 300 dpi ตามขนาดที่เลือก สั่งพิมพ์ที่สเกล 100% จะได้ขนาดจริง";
   }
 }
-let sizeT;const sizeChanged=()=>{sizeUi();if(lTarget==="niim"||ST().lblStyle==="formal"){clearTimeout(sizeT);sizeT=setTimeout(renderLabels,300);}};
+let sizeT;const sizeChanged=()=>{sizeUi();if(lTarget==="niim"||["formal","unique"].includes(ST().lblStyle)){clearTimeout(sizeT);sizeT=setTimeout(renderLabels,300);}};
 $("#lSize").addEventListener("change",sizeChanged);
 ["cW","cH"].forEach(id=>$("#"+id).addEventListener("input",sizeChanged));
 try{const pm=localStorage.getItem("gear-niim-model");if(pm&&NIIM[pm])$("#nModel").value=pm;}catch(e){}
@@ -654,6 +657,7 @@ async function niimbotPng(item,type,sz){
 }
 async function labelPng(item,type,sz){
   sz=sz||getSz();
+  if(ST().lblStyle==="unique")return window.GearUniqueLabel(item,type,sz,ST());
   if(ST().lblStyle==="formal")return formalPng(item,type,sz);
   if(sz.niim)return niimbotPng(item,type,sz);
   await loadFonts();
@@ -712,7 +716,7 @@ $("#labels").addEventListener("click",async e=>{
   const it=S.items.find(i=>i.id===b.dataset.lid);if(!it)return;
   b.classList.add("busy");
   try{const z=getSz(),blob=await labelPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}
-  catch(err){toast("สร้างรูปไม่สำเร็จ");}
+  catch(err){toast(err.message||"สร้างรูปไม่สำเร็จ");}
   b.classList.remove("busy");
 });
 $("#labEach").onclick=async()=>{
@@ -786,7 +790,7 @@ function loadSample(){
 /* ---------- settings (customizable text, logo, columns) ---------- */
 const DEF={org:"",dept:"ฝ่ายอุปกรณ์ถ่ายทำ",phone:"",logo:"",tagHead:"ทรัพย์สินบริษัท",tagFoot:"หากพบ โปรดติดต่อ {phone}",tagNote:"ห้ามแกะ",
   docTitle:"ใบเบิก–คืนอุปกรณ์ถ่ายทำ",docSub:"Equipment Check-out / Check-in Form",docPrefix:"EQ",sig:["ผู้เบิก","ผู้ตรวจสอบ","ผู้คืน","ผู้รับคืน"],
-  colTime:true,colNote:true,colCat:true,lblStyle:"crew",showCat:true,showFoot:true};
+  colTime:true,colNote:true,colCat:true,lblStyle:"unique",showCat:true,showFoot:true};
 const PREFK="gear-prefs",LOCAL_KEYS=["lblStyle","showCat","showFoot"];
 function prefs(){try{return JSON.parse(localStorage.getItem(PREFK)||"{}");}catch(e){return{};}}
 function ST(){const o=Object.assign({},DEF,S.settings||{},prefs());if(!Array.isArray(o.sig)||o.sig.length!==4)o.sig=DEF.sig.slice();return o;}
@@ -1431,7 +1435,7 @@ const crewLink=c=>{try{return new URL("crew.html?t="+c.token,location.href).href
 async function loadCrew(){
   if(!sb||!ready)return;
   const since=addD(dstr(new Date()),-120);
-  const[c,j,a,h,kk]=await Promise.all([sb.from("crew").select("*").order("sort").order("name"),sb.from("crew_jobs").select("*").gte("day",since).order("day"),sb.from("crew_assign").select("*"),sb.from("hire_requests").select("*").eq("status","pending").order("created_at"),sb.from("kits").select("*").order("sort").order("name")]);
+  const[c,j,a,h,kk]=await Promise.all([sb.from("crew").select("*").order("sort").order("name"),sb.from("crew_jobs").select("*").or("day.gte."+since+",stage.neq.done").order("day"),sb.from("crew_assign").select("*"),sb.from("hire_requests").select("*").eq("status","pending").order("created_at"),sb.from("kits").select("*").order("sort").order("name")]);
   if(c.error){CR.missing=/crew|relation|schema cache|does not exist/i.test(c.error.message||"");CR.loaded=true;if(tab==="crew")renderCrew();return;}
   CR.missing=false;CR.crew=c.data||[];CR.jobs=j.data||[];CR.asg=a.data||[];CR.hires=h.error?[]:h.data||[];CR.kits=kk.error?[]:kk.data||[];CR.loaded=true;if(tab==="gear")renderKits();
   updateAlerts();if(tab==="crew")renderCrew();
@@ -1466,7 +1470,7 @@ function renderCrew(){
   // upcoming jobs
   const now=Date.now(),up=CR.jobs.filter(j=>j.status!=="cancelled"&&cjSpan(j)[1]>=now).sort((a,b)=>cjSpan(a)[0]-cjSpan(b)[0]).slice(0,20);
   $("#crewUpcoming").innerHTML=up.length?`<div class="agenda">${up.map(j=>{const t=cjTeam(j.id),pend=t.filter(x=>x.status==="pending").length,dec=t.filter(x=>x.status==="declined").length;const[a,b]=cjSpan(j);
-    return `<button class="ag" data-cjob="${j.id}"><i class="stripe" style="background:${dec?"var(--red)":pend?"var(--orange)":"var(--green)"}"></i><span class="t"><b>${esc(j.title)}${j.status==="tentative"?" · เผื่อไว้":""}</b><small>${tSpan(a,b)}${j.place?" · "+esc(j.place):""}</small><span class="avs">${t.map(x=>{const c=crewById(x.crew_id);return c?`<span class="av ${x.status}" style="--c:${esc(c.color)}" title="${esc(c.name)} · ${ASG[x.status][0]}">${esc(c.name.slice(0,2))}</span>`:"";}).join("")}</span><span class="kbar up-prog"><i style="width:${jobProg(j).pct}%"></i></span></span><span class="pill ${dec?"miss":pend?"wait":"ok"}">${stName(j.stage)} · ${dec?"มีคนปฏิเสธ":pend?"รอตอบ "+pend:"ทีมพร้อม"}</span></button>`;}).join("")}</div>`:`<div class="empty"><p>ยังไม่มีงานที่จะถึง</p></div>`;
+    return `<button class="ag" data-cjob="${j.id}"><i class="stripe" style="background:${dec?"var(--red)":pend?"var(--orange)":"var(--green)"}"></i><span class="t"><b>${esc(j.title)}${j.status==="tentative"?" · เผื่อไว้":""}</b><small>${tSpan(a,b)}${j.place?" · "+esc(j.place):""}</small><small class="wf-summary">${esc(WF.summary(j))}</small><span class="avs">${t.map(x=>{const c=crewById(x.crew_id);return c?`<span class="av ${x.status}" style="--c:${esc(c.color)}" title="${esc(c.name)} · ${ASG[x.status][0]}">${esc(c.name.slice(0,2))}</span>`:"";}).join("")}</span><span class="kbar up-prog"><i style="width:${jobProg(j).pct}%"></i></span></span><span class="pill ${dec?"miss":pend?"wait":"ok"}">${dec?"มีคนปฏิเสธ":pend?"รอตอบ "+pend:"ทีมพร้อม"}</span></button>`;}).join("")}</div>`:`<div class="empty"><p>ยังไม่มีงานที่จะถึง</p></div>`;
   // crew list
   $("#crewList").innerHTML=CR.crew.length?`<div class="agenda">${CR.crew.map(c=>`<div class="ag static crow2"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}${c.full_name?` <span style="font-weight:400;color:var(--label2)">${esc(c.full_name)}</span>`:""}${c.active?"":" · ปิดใช้"}</b><small>${esc(c.position||"–")}${c.is_public?"":" · ไม่แสดงในหน้าจ้าง"}</small></span><button class="btn soft sm" data-clink="${c.id}">ส่งลิงก์</button>${ROLE==="admin"?`<button class="iconbtn" data-cedit="${c.id}" aria-label="แก้ ${esc(c.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>`:""}</div>`).join("")}</div>`:"";
 }
@@ -1504,14 +1508,21 @@ function cjEdit(j,pre){
   const isNew=!j;pre=pre||{};
   j=j||{id:uid(),title:"",client:"",place:"",day:pre.day||dstr(new Date()),day_end:null,start_time:"08:00",end_time:"18:00",note:"",status:"confirmed",source:"internal"};
   const sel=new Set(isNew?(pre.crew||[]):cjTeam(j.id).map(a=>a.crew_id));
+  let workflowType=isNew?"production":WF.type(j);
+  const departments=Object.fromEntries(cjTeam(j.id).map(a=>[a.crew_id,a.department||"both"]));
+  const depOptions=()=>workflowType==="full"?["production","post","both"]:[workflowType];
+  const assignmentDep=id=>depOptions().includes(departments[id])?departments[id]:depOptions()[0];
   sheet({wide:true,html:`<h3>${isNew?"งานใหม่":"แก้งาน"}</h3>
     <label class="f">ชื่องาน<input type="text" id="jT" value="${esc(j.title)}" placeholder="เช่น MV ศิลปิน A"></label>
+    <label class="f">ขอบเขตงาน<select id="jWorkflow"><option value="production" ${workflowType==="production"?"selected":""}>ถ่ายอย่างเดียว</option><option value="post" ${workflowType==="post"?"selected":""}>โพสต์อย่างเดียว</option><option value="full" ${workflowType==="full"?"selected":""}>ถ่าย + โพสต์</option></select></label>
+    <p class="note">แต่ละทีมมีขั้นตอนและรายการงานของตัวเอง จบงานแยกกันได้ · วันเวลาในหน้านี้ใช้จองคิวทีม กำหนดส่งแยกได้ในรายการงาน</p>
     <div class="g2"><label class="f">ลูกค้า<input type="text" id="jC" value="${esc(j.client)}"></label><label class="f">สถานที่<input type="text" id="jP" value="${esc(j.place)}"></label></div>
     <div class="g2"><label class="f">วันเริ่ม<input type="date" id="jD" value="${esc(j.day)}"></label><label class="f">วันจบ<input type="date" id="jE" value="${esc(j.day_end||j.day)}"></label></div>
     <div class="g2"><label class="f">คอล<input type="time" id="jS" value="${esc(j.start_time)}" step="900"></label><label class="f">เลิก<input type="time" id="jW" value="${esc(j.end_time)}" step="900"></label></div>
     <div class="qpre" id="jQ"><button type="button" data-q="am">ครึ่งคิวเช้า</button><button type="button" data-q="pm">ครึ่งคิวบ่าย</button><button type="button" data-q="1">1 คิว</button><button type="button" data-q="2">2 คิว</button><button type="button" data-q="3">3 คิว</button></div>
     <div class="chips" id="jSt" role="group"><button type="button" data-st="confirmed" aria-pressed="${j.status!=="tentative"}">ยืนยันแล้ว</button><button type="button" data-st="tentative" aria-pressed="${j.status==="tentative"}">เผื่อไว้ (ยังไม่ชัวร์)</button></div>
     <div class="gh">ทีมงาน</div><div class="cpick" id="jCrew"></div>
+    <div id="jDepartments" class="wf-assign"></div>
     <div class="gh"><span>อุปกรณ์ที่ใช้ในงานนี้</span><span>กดชุดเพื่อเพิ่มทั้งชุด</span></div><div class="gp" id="jGear"></div>
     <label class="f">โน้ตถึงทีม<textarea id="jN" style="min-height:70px">${esc(j.note)}</textarea></label>
     <details class="csd" ${(j.sheet&&Object.keys(j.sheet).length)?"open":""}><summary>Call Sheet · หมุดแผนที่ · ตารางเวลา</summary>
@@ -1530,7 +1541,7 @@ function cjEdit(j,pre){
       el.querySelector("#jD").dispatchEvent(new Event("change"));});
     el.querySelectorAll("#jSt [data-st]").forEach(b=>b.onclick=()=>{st=b.dataset.st;el.querySelectorAll("#jSt [data-st]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.st===st));});
     const span=()=>{const v=id=>el.querySelector(id).value;const d=v("#jD"),e=v("#jE")>d?v("#jE"):d;return cjSpan({day:d,day_end:e,start_time:v("#jS"),end_time:v("#jW")});};
-    const draw=()=>{const[a,b]=span();el.querySelector("#jCrew").innerHTML=CR.crew.filter(c=>c.active||sel.has(c.id)).map(c=>{const bz=crewBusy(c.id,a,b,j.id),on=sel.has(c.id),as=CR.asg.find(x=>x.job_id===j.id&&x.crew_id===c.id);
+    const draw=()=>{el.querySelector("#jDepartments").innerHTML=[...sel].map(id=>{const c=crewById(id);return c?`<label class="wf-assign-row"><span>${esc(c.name)}</span><select data-department="${esc(id)}" aria-label="ทีมของ ${esc(c.name)}">${depOptions().map(dep=>`<option value="${dep}" ${assignmentDep(id)===dep?"selected":""}>${WF.labels[dep]}</option>`).join("")}</select></label>`:"";}).join("");const[a,b]=span();el.querySelector("#jCrew").innerHTML=CR.crew.filter(c=>c.active||sel.has(c.id)).map(c=>{const bz=crewBusy(c.id,a,b,j.id),on=sel.has(c.id),as=CR.asg.find(x=>x.job_id===j.id&&x.crew_id===c.id);
       return `<button type="button" class="cp${on?" on":""}${bz.length?" bz":""}" data-pc="${c.id}" aria-pressed="${on}"><i style="background:${esc(c.color)}"></i><span><b>${esc(c.name)}</b><small>${bz.length?"ติดคิว: "+esc(bz[0].title):esc(c.position||"ว่าง")}${as?" · "+ASG[as.status][0]:""}</small></span></button>`;}).join("")||`<p class="note">ยังไม่มีรายชื่อทีมงาน</p>`;};
     const sh0=j.sheet||{},calls=Object.assign({},sh0.calls||{});let sch=(sh0.schedule||[]).map(r=>({t:r.t||"",d:r.d||""}));
     const drawSch=()=>{el.querySelector("#jSch").innerHTML=sch.length?sch.map((r,k)=>`<div class="row schr" style="gap:6px;margin-bottom:6px"><input type="time" data-st="${k}" value="${esc(r.t)}" step="300" style="width:auto;flex:none"><input type="text" data-sd="${k}" value="${esc(r.d)}" placeholder="เช่น เซ็ตไฟ / ถ่ายซีน 1 / พักกินข้าว"><button type="button" class="iconbtn" data-sx="${k}" aria-label="ลบ">×</button></div>`).join(""):`<p class="note">ยังไม่มีตารางเวลา</p>`;};
@@ -1547,16 +1558,24 @@ function cjEdit(j,pre){
     const gdraw=gearPicker(el.querySelector("#jGear"),gsel,{span,skip:j.id});
     draw();["#jD","#jE","#jS","#jW"].forEach(id=>el.querySelector(id).addEventListener("change",()=>{if(id==="#jD"&&el.querySelector("#jE").value<el.querySelector("#jD").value)el.querySelector("#jE").value=el.querySelector("#jD").value;draw();gdraw();}));
     el.querySelector("#jCrew").addEventListener("click",e=>{const b=e.target.closest("[data-pc]");if(!b)return;const k=b.dataset.pc;sel.has(k)?sel.delete(k):sel.add(k);draw();drawCalls();});
+    el.querySelector("#jDepartments").addEventListener("change",e=>{if(e.target.dataset.department)departments[e.target.dataset.department]=e.target.value;});
+    el.querySelector("#jWorkflow").onchange=e=>{workflowType=e.target.value;draw();};
     el.querySelector('[data-v="0"]').onclick=()=>close();
     el.querySelector('[data-v="1"]').onclick=async e=>{
       const v=id=>el.querySelector(id).value.trim();if(!v("#jT")){toast("ใส่ชื่องาน");el.querySelector("#jT").focus();return;}
       const d=v("#jD");if(!d){toast("ใส่วันที่");return;}
+      const disabledTasks=(j.tasks||[]).filter(t=>WF.taskDepartment(t)!=="shared"&&!WF.departments({workflow_type:workflowType}).includes(WF.taskDepartment(t)));
+      if(disabledTasks.length){toast("ยังมีรายการของทีมที่จะปิดอยู่ ย้ายรายการเป็นงานร่วมหรือลบก่อนเปลี่ยนขอบเขตงาน");return;}
       const row={id:j.id,title:v("#jT"),client:v("#jC"),place:v("#jP"),day:d,day_end:v("#jE")>d?v("#jE"):null,start_time:v("#jS")||"08:00",end_time:v("#jW")||"18:00",note:v("#jN"),status:st,source:j.source||"internal",hire_id:j.hire_id||null,items:Object.fromEntries([...gsel].filter(([id])=>S.items.some(i=>i.id===id))),sheet:{map:v("#jM"),parking:v("#jPk"),hospital:v("#jH"),dress:v("#jDr"),schedule:sch.filter(r=>r.t||r.d).sort((x,y)=>String(x.t).localeCompare(String(y.t))),calls:Object.fromEntries(Object.entries(calls).filter(([id])=>sel.has(id)))},updated_at:new Date().toISOString()};
+      row.workflow_type=workflowType;
       e.target.disabled=true;
       let r1=await sb.from("crew_jobs").upsert(row);if(r1.error&&/items|sheet/.test(r1.error.message||"")){delete row.items;delete row.sheet;r1=await sb.from("crew_jobs").upsert(row);}if(r1.error){toast("บันทึกไม่สำเร็จ");e.target.disabled=false;return;}
       const had=cjTeam(j.id).map(a=>a.crew_id),add=[...sel].filter(x=>!had.includes(x)),rm=had.filter(x=>!sel.has(x));
-      if(add.length){const r=await sb.from("crew_assign").insert(add.map(cid=>({job_id:j.id,crew_id:cid,status:"pending"})));if(r.error)toast("มอบหมายทีมไม่สำเร็จ");}
-      if(rm.length){await sb.from("crew_assign").delete().eq("job_id",j.id).in("crew_id",rm);}
+      const assignmentErrors=[];
+      if(add.length){const r=await sb.from("crew_assign").insert(add.map(cid=>({job_id:j.id,crew_id:cid,status:"pending",department:assignmentDep(cid)})));if(r.error)assignmentErrors.push(r.error);}
+      for(const cid of [...sel].filter(id=>had.includes(id))){const old=cjTeam(j.id).find(a=>a.crew_id===cid);if(old.department===assignmentDep(cid))continue;const r=await sb.from("crew_assign").update({department:assignmentDep(cid)}).eq("job_id",j.id).eq("crew_id",cid);if(r.error)assignmentErrors.push(r.error);}
+      if(rm.length){const r=await sb.from("crew_assign").delete().eq("job_id",j.id).in("crew_id",rm);if(r.error)assignmentErrors.push(r.error);}
+      if(assignmentErrors.length){toast("บันทึกงานแล้ว แต่ปรับทีมไม่ครบ กรุณาตรวจสอบแล้วบันทึกอีกครั้ง");await loadCrew();e.target.disabled=false;return;}
       close();await loadCrew();toast(isNew?"สร้างงานแล้ว ส่งลิงก์ให้ทีมกดรับงาน":"บันทึกแล้ว");
       const nj=CR.jobs.find(x=>x.id===j.id);if(nj&&add.length)cjDetail(nj);
     };
@@ -1569,7 +1588,7 @@ function cjDetail(j){
     ${Object.keys(j.items||{}).length?`<div class="gh"><span>อุปกรณ์ ${Object.keys(j.items).length} รายการ</span></div><div class="ilist">${Object.entries(j.items).map(([id,n])=>{const it=S.items.find(i=>i.id===id);return it?`<div><span>${esc(it.name)}${+n>1?" ×"+n:""}</span><code>${esc(it.code)}</code></div>`:"";}).join("")}</div><button class="btn soft wide" data-a="ck" style="margin-top:8px">สร้างเช็กลิสต์ออกกองจากงานนี้</button>`:""}
     <div id="progBox">${progHtml(j)}</div>
     <div class="gh">ทีมงาน ${t.length} คน</div>
-    <div class="agenda">${t.map(x=>{const c=crewById(x.crew_id);if(!c)return "";const s=ASG[x.status];return `<div class="ag static"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}</b><small>${esc(c.position||"")}${x.reason?" · "+esc(x.reason):""}</small></span><span class="pill ${s[1]}">${s[0]}</span><button class="btn soft sm" data-send="${c.id}">ส่ง</button></div>`;}).join("")||`<div class="ag static"><span class="t"><small>ยังไม่ได้มอบหมายใคร</small></span></div>`}</div>
+    <div class="agenda">${t.map(x=>{const c=crewById(x.crew_id);if(!c)return "";const s=ASG[x.status];return `<div class="ag static"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}</b><small>${esc(c.position||"")} · ${WF.labels[x.department||"both"]}${x.reason?" · "+esc(x.reason):""}</small></span><span class="pill ${s[1]}">${s[0]}</span><button class="btn soft sm" data-send="${c.id}">ส่ง</button></div>`;}).join("")||`<div class="ag static"><span class="t"><small>ยังไม่ได้มอบหมายใคร</small></span></div>`}</div>
     <p class="note">กด "ส่ง" เพื่อคัดลอกข้อความพร้อมลิงก์ส่วนตัว แล้ววางใน LINE ของคนนั้น</p>
     <div class="gh">Call Sheet</div>
     <button class="btn wide line-btn" data-a="csl">ส่ง Call Sheet เข้า LINE</button>
@@ -1758,42 +1777,53 @@ function callSheetText(j){const t=ST(),sh=j.sheet||{},[a,b]=cjSpan(j),ml=mapLink
 function sendLine(text){const u="https://line.me/R/share?text="+encodeURIComponent(text);const w=window.open(u,"_blank");if(!w)location.href=u;}
 
 
-/* ---------- ติดตามความคืบหน้างาน ---------- */
-const STAGES=[["plan","วางแผน"],["prep","เตรียมงาน"],["shoot","ถ่ายทำ"],["post","ตัดต่อ/โพสต์"],["review","ส่งตรวจ"],["done","ส่งงานแล้ว"]];
-const stIdx=s=>Math.max(0,STAGES.findIndex(x=>x[0]===(s||"plan")));
-const stName=s=>STAGES[stIdx(s)][1];
-function jobProg(j){const ts=Array.isArray(j.tasks)?j.tasks:[],d=ts.filter(t=>t.done).length;
-  const pct=ts.length?Math.round(d/ts.length*100):Math.round(stIdx(j.stage)/(STAGES.length-1)*100);
-  const late=ts.filter(t=>!t.done&&t.due&&t.due<dstr(new Date())).length;return{pct,d,n:ts.length,late};}
-let cwView="queue";
+/* ---------- ความคืบหน้าแยกทีม ---------- */
+const jobProg=j=>WF.progress(j);
+let cwView="queue",boardDepartment="production";
 function renderBoard(){
-  const box=$("#crewBoard");if(!box)return;
-  const jobs=CR.jobs.filter(j=>j.status!=="cancelled"&&(j.stage!=="done"||cjSpan(j)[1]>Date.now()-30*864e5));
-  box.innerHTML=`<div class="kb">${STAGES.map(([k,n])=>{const js=jobs.filter(j=>(j.stage||"plan")===k).sort((a,b)=>cjSpan(a)[0]-cjSpan(b)[0]);
-    return `<div class="kb-col" data-stage="${k}"><div class="kb-h"><b>${n}</b><span>${js.length}</span></div>${js.map(j=>{const p=jobProg(j),t=cjTeam(j.id);return `<button class="kb-c" data-cjob="${j.id}" draggable="true"><b>${esc(j.title)}</b><small>${fD(j.day)}${j.client?" · "+esc(j.client):""}</small><span class="kbar"><i style="width:${p.pct}%;background:${p.pct===100?"var(--green)":"var(--blue)"}"></i></span><span class="kb-f"><span class="avs">${t.slice(0,4).map(x=>{const c=crewById(x.crew_id);return c?`<span class="av ${x.status}" style="--c:${esc(c.color)}">${esc(c.name.slice(0,2))}</span>`:"";}).join("")}</span><em>${p.n?p.d+"/"+p.n:p.pct+"%"}${p.late?` · <span style="color:var(--red)">เลยกำหนด ${p.late}</span>`:""}</em></span></button>`;}).join("")||`<p class="kb-e">–</p>`}</div>`;}).join("")}</div>`;
+  const box=$("#crewBoard"),dep=boardDepartment,stages=WF.stages[dep];if(!box)return;
+  const jobs=CR.jobs.filter(j=>j.status!=="cancelled"&&WF.departments(j).includes(dep)&&(WF.stage(j,dep)!=="done"||cjSpan(j)[1]>Date.now()-30*864e5));
+  box.innerHTML=`<div class="wf-board-head"><div class="chips" role="group" aria-label="ทีมที่ติดตาม">${["production","post"].map(k=>`<button type="button" data-board-dep="${k}" aria-pressed="${dep===k}">${WF.labels[k]}</button>`).join("")}</div><p class="note">ย้ายขั้นตอนของทีมนี้ได้อิสระ · เปิดการ์ดเพื่อเปลี่ยนสถานะบนมือถือ</p></div><div class="kb wf-board">${stages.map(([k,n])=>{const jobsHere=jobs.filter(j=>WF.stage(j,dep)===k).sort((a,b)=>cjSpan(a)[0]-cjSpan(b)[0]);
+    return `<div class="kb-col" data-stage="${k}" data-dep="${dep}"><div class="kb-h"><b>${n}</b><span>${jobsHere.length}</span></div>${jobsHere.map(j=>{const p=WF.progress(j,dep),team=cjTeam(j.id).filter(a=>WF.eligible(a,dep));return `<button class="kb-c" data-cjob="${esc(j.id)}" draggable="true"><small>${WF.typeName(j)}</small><b>${esc(j.title)}</b><small>${fD(j.day)}${j.client?" · "+esc(j.client):""}</small><span class="kbar"><i style="width:${p.pct}%"></i></span><span class="kb-f"><span class="avs">${team.slice(0,4).map(a=>{const c=crewById(a.crew_id);return c?`<span class="av ${a.status}" style="--c:${esc(c.color)}" title="${esc(c.name)}">${esc(c.name.slice(0,2))}</span>`:"";}).join("")}</span><em>${p.n?p.d+"/"+p.n:p.pct+"%"}${p.late?` · เลยกำหนด ${p.late}`:""}</em></span></button>`;}).join("")||`<p class="kb-e">ไม่มีงาน</p>`}</div>`;}).join("")}</div>`;
 }
-async function setStage(j,stage){const{error}=await sb.from("crew_jobs").update({stage,updated_at:new Date().toISOString()}).eq("id",j.id);if(error){toast(/stage/.test(error.message||"")?"ต้องอัปเดตฐานข้อมูลก่อน (update-6)":"บันทึกไม่สำเร็จ");return false;}j.stage=stage;return true;}
+async function setStage(j,dep,stage){
+  if(!WF.departments(j).includes(dep)||!WF.stages[dep].some(s=>s[0]===stage))return false;
+  const {data,error}=await sb.from("crew_jobs").update({[dep+"_stage"]:stage,updated_at:new Date().toISOString()}).eq("id",j.id).select("*").single();
+  if(error){toast(/stage|schema cache|column/.test(error.message||"")?"ต้องอัปเดตฐานข้อมูลก่อน (update-7)":"บันทึกไม่สำเร็จ");return false;}
+  Object.assign(j,data);return true;
+}
 async function saveTasks(j,tasks){const{error}=await sb.from("crew_jobs").update({tasks,updated_at:new Date().toISOString()}).eq("id",j.id);if(error){toast("บันทึกไม่สำเร็จ");return false;}j.tasks=tasks;return true;}
-function progHtml(j){const p=jobProg(j),ts=Array.isArray(j.tasks)?j.tasks:[],team=cjTeam(j.id).map(x=>crewById(x.crew_id)).filter(Boolean),today=dstr(new Date());
-  return `<div class="gh"><span>ความคืบหน้า</span><span>${p.pct}%</span></div>
-  <div class="stg">${STAGES.map(([k,n],i)=>`<button type="button" data-stg="${k}" class="${i<stIdx(j.stage)?"past":i===stIdx(j.stage)?"cur":""}">${n}</button>`).join("")}</div>
-  <span class="kbar" style="margin:8px 0 10px;height:8px"><i style="width:${p.pct}%;background:${p.pct===100?"var(--green)":"var(--blue)"}"></i></span>
-  <div class="tl">${ts.map(t=>{const c=crewById(t.who);return `<div class="tk${t.done?" done":""}"><button type="button" class="box" data-tk="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="ติ๊ก ${esc(t.t)}">${CHECK}</button><span class="t"><b>${esc(t.t)}</b><small>${c?esc(c.name):"ใครก็ได้"}${t.due?` · ส่ง ${fD(t.due)}`:""}${t.done&&t.by?` · ✓ ${esc(t.by)}`:""}${!t.done&&t.due&&t.due<today?` · <span style="color:var(--red)">เลยกำหนด</span>`:""}</small></span><button type="button" class="iconbtn" data-tkx="${esc(t.id)}" aria-label="ลบ">×</button></div>`;}).join("")||`<p class="note">ยังไม่มีรายการ เพิ่มสิ่งที่ต้องทำด้านล่าง</p>`}</div>
-  <div class="tkadd"><input type="text" id="tkT" placeholder="เพิ่มสิ่งที่ต้องทำ เช่น ส่งไฟล์ดิบ"><select id="tkW" aria-label="มอบให้"><option value="">ใครก็ได้</option>${team.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><input type="date" id="tkD" aria-label="กำหนดส่ง"><button type="button" class="btn sm" id="tkAdd">เพิ่ม</button></div>`;}
+function progHtml(j){
+  const deps=WF.departments(j),team=cjTeam(j.id).filter(a=>a.status!=="declined"),today=dstr(new Date());
+  const taskHtml=t=>{const c=crewById(t.who);return `<div class="tk${t.done?" done":""}"><button type="button" class="box" data-tk="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="ติ๊ก ${esc(t.t)}">${CHECK}</button><span class="t"><b>${esc(t.t)}</b><small>${c?esc(c.name):"คนในทีมนี้"}${t.due?` · ส่ง ${fD(t.due)}`:""}${t.done&&t.by?` · ✓ ${esc(t.by)}`:""}${!t.done&&t.due&&t.due<today?` · <span style="color:var(--red)">เลยกำหนด</span>`:""}</small></span><select data-task-dep="${esc(t.id)}" aria-label="ย้ายทีมของ ${esc(t.t)}">${[...deps,"shared"].map(k=>`<option value="${k}" ${WF.taskDepartment(t)===k?"selected":""}>${WF.labels[k]}</option>`).join("")}</select><button type="button" class="iconbtn" data-tkx="${esc(t.id)}" aria-label="ลบ ${esc(t.t)}">×</button></div>`;};
+  return `<div class="wf-heading"><b>${WF.typeName(j)}</b><small>สถานะและรายการงานแยกตามทีม</small></div>`+[...deps,"shared"].map(dep=>{
+    const ts=WF.tasks(j,dep),p=dep==="shared"?null:WF.progress(j,dep),si=p?WF.stages[dep].findIndex(s=>s[0]===WF.stage(j,dep)):0;
+    const people=team.filter(a=>WF.eligible(a,dep)).map(a=>crewById(a.crew_id)).filter(Boolean);
+    return `<section class="wf-panel" data-workflow="${dep}"><div class="gh"><span>${WF.labels[dep]}</span><span>${p?p.pct+"%":ts.length+" รายการ"}</span></div>${p?`<div class="stg" role="group" aria-label="ขั้นตอน${WF.labels[dep]}">${WF.stages[dep].map(([k,n],i)=>`<button type="button" data-stg="${k}" data-dep="${dep}" aria-pressed="${i===si}" class="${i<si?"past":i===si?"cur":""}">${n}</button>`).join("")}</div><span class="kbar wf-meter"><i style="width:${p.pct}%"></i></span>`:""}
+    <div class="tl">${ts.map(taskHtml).join("")||`<p class="note">ยังไม่มีรายการของ${WF.labels[dep]}</p>`}</div>
+    <div class="tkadd"><input type="text" data-task-title="${dep}" aria-label="รายการใหม่ของ${WF.labels[dep]}" placeholder="${dep==="post"?"เช่น ส่งตัดต่อรอบแรก":dep==="production"?"เช่น สำรองและส่งฟุตเทจ":"เช่น นัดหมายลูกค้า"}"><select data-task-who="${dep}" aria-label="ผู้รับผิดชอบ${WF.labels[dep]}"><option value="">คนในทีมนี้</option>${people.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><input type="date" data-task-due="${dep}" aria-label="กำหนดส่ง${WF.labels[dep]}"><button type="button" class="btn sm" data-task-add="${dep}">เพิ่ม</button></div></section>`;
+  }).join("");
+}
 function bindProg(el,j,redraw){
-  el.querySelectorAll("[data-stg]").forEach(b=>b.onclick=async()=>{if(await setStage(j,b.dataset.stg)){redraw();renderCrew();}});
-  el.querySelectorAll("[data-tk]").forEach(b=>b.onclick=async()=>{const ts=(j.tasks||[]).map(t=>t.id===b.dataset.tk?Object.assign({},t,{done:!t.done,at:!t.done?Date.now():null,by:!t.done?(ME_NAME||ME_EMAIL):null}):t);if(await saveTasks(j,ts)){redraw();renderCrew();}});
-  el.querySelectorAll("[data-tkx]").forEach(b=>b.onclick=async()=>{const ts=(j.tasks||[]).filter(t=>t.id!==b.dataset.tkx);if(await saveTasks(j,ts)){redraw();renderCrew();}});
-  const add=async()=>{const t=el.querySelector("#tkT").value.trim();if(!t){el.querySelector("#tkT").focus();return;}const ts=(j.tasks||[]).concat({id:uid(),t,who:el.querySelector("#tkW").value,due:el.querySelector("#tkD").value,done:false});if(await saveTasks(j,ts)){redraw();renderCrew();el.querySelector("#tkT").focus();}};
-  el.querySelector("#tkAdd").onclick=add;el.querySelector("#tkT").onkeydown=e=>{if(e.key==="Enter")add();};
+  const run=async(b,fn)=>{b.disabled=true;try{if(await fn()){redraw();renderCrew();}}finally{b.disabled=false;}};
+  el.querySelectorAll("[data-stg]").forEach(b=>b.onclick=()=>run(b,()=>setStage(j,b.dataset.dep,b.dataset.stg)));
+  el.querySelectorAll("[data-tk]").forEach(b=>b.onclick=()=>run(b,()=>saveTasks(j,(j.tasks||[]).map(t=>t.id===b.dataset.tk?Object.assign({},t,{done:!t.done,at:!t.done?Date.now():null,by:!t.done?(ME_NAME||ME_EMAIL):null}):t))));
+  el.querySelectorAll("[data-tkx]").forEach(b=>b.onclick=()=>run(b,()=>saveTasks(j,(j.tasks||[]).filter(t=>t.id!==b.dataset.tkx))));
+  el.querySelectorAll("[data-task-dep]").forEach(b=>b.onchange=()=>run(b,()=>saveTasks(j,(j.tasks||[]).map(t=>t.id===b.dataset.taskDep?Object.assign({},t,{department:b.value,who:""}):t))));
+  const add=async dep=>{const input=el.querySelector(`[data-task-title="${dep}"]`),t=input.value.trim();if(!t){input.focus();return;}const b=el.querySelector(`[data-task-add="${dep}"]`);await run(b,()=>saveTasks(j,(j.tasks||[]).concat({id:uid(),t,department:dep,who:el.querySelector(`[data-task-who="${dep}"]`).value,due:el.querySelector(`[data-task-due="${dep}"]`).value,done:false})));el.querySelector(`[data-task-title="${dep}"]`).focus();};
+  el.querySelectorAll("[data-task-add]").forEach(b=>b.onclick=()=>add(b.dataset.taskAdd));
+  el.querySelectorAll("[data-task-title]").forEach(b=>b.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add(b.dataset.taskTitle);}});
 }
 $("#cwView").addEventListener("click",e=>{const b=e.target.closest("[data-cv]");if(!b)return;cwView=b.dataset.cv;renderCrew();});
-$("#crewBoard").addEventListener("click",e=>{const c=e.target.closest("[data-cjob]");if(c)cjDetail(CR.jobs.find(j=>j.id===c.dataset.cjob));});
-let dragJob=null;
-$("#crewBoard").addEventListener("dragstart",e=>{const c=e.target.closest("[data-cjob]");dragJob=c?c.dataset.cjob:null;});
+$("#crewBoard").addEventListener("click",e=>{e.stopPropagation();const dep=e.target.closest("[data-board-dep]");if(dep){boardDepartment=dep.dataset.boardDep;renderBoard();return;}const c=e.target.closest("[data-cjob]");if(c)cjDetail(CR.jobs.find(j=>j.id===c.dataset.cjob));});
+let dragJob=null,dragDep=null;
+$("#crewBoard").addEventListener("dragstart",e=>{const c=e.target.closest("[data-cjob]");dragJob=c?c.dataset.cjob:null;dragDep=boardDepartment;if(c&&e.dataTransfer)e.dataTransfer.setData("text/plain",dragJob);});
+$("#crewBoard").addEventListener("dragend",()=>{dragJob=null;dragDep=null;});
 $("#crewBoard").addEventListener("dragover",e=>{if(dragJob&&e.target.closest(".kb-col"))e.preventDefault();});
-$("#crewBoard").addEventListener("drop",async e=>{const col=e.target.closest(".kb-col");if(!col||!dragJob)return;e.preventDefault();const j=CR.jobs.find(x=>x.id===dragJob);dragJob=null;if(j&&j.stage!==col.dataset.stage&&await setStage(j,col.dataset.stage))renderCrew();});
+$("#crewBoard").addEventListener("drop",async e=>{const col=e.target.closest(".kb-col");if(!col||!dragJob||col.dataset.dep!==dragDep)return;e.preventDefault();const j=CR.jobs.find(x=>x.id===dragJob),dep=dragDep;dragJob=null;dragDep=null;if(j&&WF.stage(j,dep)!==col.dataset.stage&&await setStage(j,dep,col.dataset.stage))renderCrew();});
+
 
 setTab("scan");
 })();
+
 

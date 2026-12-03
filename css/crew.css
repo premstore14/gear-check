@@ -111,6 +111,7 @@ body.me{font-size:16px;background:var(--bg)}
 .dayh b{font-size:16px}.dayh button{border:0;background:var(--fill);color:var(--label);font:inherit;font-size:13px;padding:6px 12px;border-radius:99px;cursor:pointer}
 @media (max-width:420px){.mc{min-height:54px}.mc i{font-size:9px;padding:1px 3px}}
 .pv{margin-top:12px;background:var(--fill);border-radius:14px;padding:12px}
+.wf-scope{font-size:12px;color:var(--label2);margin:4px 0 8px}.pv-st{flex-wrap:wrap}.pv-st span{min-width:44px}.pv .note{font-size:12px;color:var(--label2)}
 .pv-h{display:flex;justify-content:space-between;font-size:13px;color:var(--label2);font-weight:600}.pv-h b{color:var(--label);font-size:15px}
 .pv-st{display:flex;gap:3px;margin:8px 0 6px}.pv-st span{flex:1;text-align:center;font-size:10px;font-weight:600;padding:4px 2px;border-radius:6px;background:var(--card);color:var(--label3)}
 .pv-st span.past{color:var(--green)}.pv-st span.cur{background:var(--blue);color:#fff}
@@ -121,3 +122,4 @@ body.me{font-size:16px;background:var(--bg)}
 .pv-t .box{flex:none}.pv-t.done .box{background:var(--green);box-shadow:none}.pv-t.done .box svg{opacity:1}
 .pv-t b{display:block;font-weight:500;font-size:14px}.pv-t.done b{text-decoration:line-through;color:var(--label2)}
 .pv-t small{font-size:12px;color:var(--label2)}.pv-t small.late{color:var(--red)}
+
