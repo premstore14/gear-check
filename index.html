@@ -39,6 +39,10 @@
         <input type="text" id="aEmail" placeholder="อีเมล" autocomplete="email" inputmode="email" autocapitalize="off" aria-label="อีเมล">
         <input type="password" id="aPass" placeholder="รหัสผ่าน (อย่างน้อย 6 ตัว)" autocomplete="current-password" aria-label="รหัสผ่าน">
       </div>
+      <div class="form" id="aNames" hidden style="margin-top:12px">
+        <input type="text" id="aNick" placeholder="ชื่อเล่น เช่น เปรม" autocomplete="nickname" aria-label="ชื่อเล่น">
+        <input type="text" id="aFull" placeholder="ชื่อ–นามสกุล (ไม่บังคับ)" autocomplete="name" aria-label="ชื่อจริง">
+      </div>
       <button class="btn wide" id="aLogin" style="margin-top:16px">เข้าสู่ระบบ</button>
       <button class="btn soft wide" id="aSignup" style="margin-top:10px">สมัครบัญชีใหม่</button>
       <p class="gf" style="text-align:center;margin-top:14px">คนแรกที่สมัครจะเป็น admin คนต่อไปต้องให้ admin เพิ่มอีเมลก่อน</p>
@@ -91,7 +95,7 @@
     </div>
 
     <div class="sub">
-      <input type="text" id="manualCode" placeholder="พิมพ์รหัส เช่น EQ-001" autocomplete="off" autocapitalize="characters" aria-label="พิมพ์รหัสอุปกรณ์">
+      <input type="text" id="manualCode" placeholder="พิมพ์หรือยิงสแกนรหัส เช่น EQ-001" autocomplete="off" autocapitalize="characters" aria-label="พิมพ์รหัสอุปกรณ์">
       <button class="btn" id="manualBtn">เช็ก</button>
     </div>
     <button class="btn line wide" id="liveBtn" style="margin-top:8px" hidden>สแกนต่อเนื่องด้วยกล้องสด</button>
@@ -166,10 +170,10 @@
       </div>
     </details>
     <div class="gh admin-only">ทีมงาน</div>
-    <div class="form admin-only"><button class="btn soft wide" id="teamBtn">จัดการทีมงานและสิทธิ์</button></div>
+    <div class="form admin-only"><button class="btn soft wide" id="teamBtn">จัดการทีมงานและสิทธิ์</button><button class="btn soft wide" id="setBtn3">แบรนด์ สี โลโก้ และช่องทางติดต่อ</button></div>
     <div class="gh">บัญชี</div>
-    <div class="kv" id="acct"><div><span>อีเมล</span><b id="acctEmail">–</b></div><div><span>สิทธิ์</span><b id="acctRole">–</b></div></div>
-    <div class="form" style="margin-top:12px"><button class="btn danger wide" id="signOut">ออกจากระบบ</button></div>
+    <div class="kv" id="acct"><div><span>ชื่อ</span><b id="acctName">–</b></div><div><span>อีเมล</span><b id="acctEmail">–</b></div><div><span>สิทธิ์</span><b id="acctRole">–</b></div></div>
+    <div class="form" style="margin-top:12px"><button class="btn soft wide" id="editName">แก้ชื่อของฉัน</button><button class="btn danger wide" id="signOut">ออกจากระบบ</button></div>
     <div class="sync" id="sync"><i></i><span id="syncTxt"></span></div>
   </section>
 
@@ -258,8 +262,10 @@
     <div class="cgwrap"><div class="cgrid" id="crewGrid"></div></div>
     <div class="legend cleg"><span><i style="background:var(--green)"></i>รับงานแล้ว</span><span><i style="background:var(--orange)"></i>รอตอบรับ</span><span><i style="background:var(--red)"></i>ปฏิเสธ</span><span><i class="dash"></i>เผื่อไว้</span></div>
     <p class="gf">แตะช่องว่างเพื่อลงงานให้คนนั้นในวันนั้น</p>
+    <div class="cwcols"><div class="cwl">
     <div class="gh">งานที่จะถึง</div>
     <div id="crewUpcoming"></div>
+    </div><div class="cwr">
     <div class="gh"><span>รายชื่อทีมงาน</span></div>
     <div id="crewList"></div>
     <button class="btn soft wide admin-only" id="crewAdd" style="margin-top:10px">+ เพิ่มทีมงาน</button>
@@ -267,6 +273,7 @@
     <div class="gh">ลิงก์จ้างงานสำหรับลูกค้า</div>
     <div class="form"><div class="row" style="padding:4px 8px 4px 0"><input type="text" id="hireLink" readonly aria-label="ลิงก์หน้าจ้างงาน"><button class="btn sm" id="copyHire">คัดลอก</button></div></div>
     <p class="gf">ลูกค้าเห็นแค่ "ว่าง" หรือ "ติดคิว" ของแต่ละคน ไม่เห็นว่าเป็นงานอะไร</p>
+    </div></div>
   </section>
 
 </div>
@@ -279,6 +286,7 @@
   <button data-tab="crew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.5c2.4 0 4 1.4 4.5 3.8"/></svg>ทีม<i class="badge" id="crewBadge" hidden></i></button>
   <button data-tab="gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3"/></svg>อุปกรณ์</button>
   <button data-tab="labels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M21 14v7h-7"/></svg>ป้าย</button>
+  <p class="kbd">⌥/Alt + 1–6 สลับเมนู<br>หน้าสแกน: ยิงเครื่องสแกน USB ได้เลย</p>
   <div class="navjob" id="navJob" role="button" tabindex="0"></div>
 </nav>
 <div class="toast" id="toast" role="status"></div>

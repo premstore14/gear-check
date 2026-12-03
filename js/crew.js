@@ -45,7 +45,7 @@ function render(){
   if(!ME)return;
   document.title="คิวงาน · "+ME.name;
   $("#mHero").style.setProperty("--c",ME.color||"#007AFF");
-  $("#mAvt").textContent=String(ME.name||"?").slice(0,2);$("#mName").textContent=ME.name;$("#mPos").textContent=ME.pos||"";$("#mOrg").textContent=ME.org?"ทีม "+ME.org:"คิวงานของฉัน";
+  $("#mAvt").textContent=String(ME.name||"?").slice(0,2);$("#mName").textContent=ME.name;$("#mPos").textContent=[ME.full,ME.pos].filter(Boolean).join(" · ");$("#mOrg").textContent=ME.org?"ทีม "+ME.org:"คิวงานของฉัน";
   const L=lists(),m0=new Date();m0.setDate(1);m0.setHours(0,0,0,0);const m1=new Date(m0);m1.setMonth(m1.getMonth()+1);
   const month=(ME.jobs||[]).filter(j=>live(j)&&j.status==="accepted"&&span(j)[0]<m1&&span(j)[1]>m0).length;
   $("#mStats").innerHTML=`<div><b>${L.pending.length}</b><span>รอตอบรับ</span></div><div><b>${L.up.length}</b><span>คิวที่จะถึง</span></div><div><b>${month}</b><span>งานเดือนนี้</span></div>`;

@@ -16,7 +16,8 @@ let tab="scan",filter="todo",picking=false,recent=[];
 /* ---------- persistence ---------- */
 /* ---------- Supabase sync ---------- */
 const sb=(window.supabase&&window.SUPABASE_URL&&!/YOUR-/.test(window.SUPABASE_URL))?window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
-let ROLE="none",ME_EMAIL="",ready=false,synced=null,saveT=null,syncBusy=false,syncAgain=false,pullT=null,rt=null,reqRows=[];
+let NAMES={};
+let ROLE="none",ME_EMAIL="",ME_NAME="",ME_PROF=null,ready=false,synced=null,saveT=null,syncBusy=false,syncAgain=false,pullT=null,rt=null,reqRows=[];
 function save(){
   try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
   if(!ready)return;clearTimeout(saveT);setSync("saving");saveT=setTimeout(syncNow,350);
@@ -87,6 +88,20 @@ function setSync(st){
 
 /* ---------- auth & roles ---------- */
 const ROLE_TH={admin:"Admin",staff:"ทีมงาน",none:"รอสิทธิ์"};
+const pname=x=>x&&x.nickname?x.nickname+(x.full_name?" ("+x.full_name+")":""):(x&&x.email)||"";
+async function loadNames(){try{const{data}=await sb.from("profiles").select("*");(data||[]).forEach(x=>{if(x.nickname)NAMES[x.email]=x.nickname;});}catch(e){}}
+function askName(force){
+  if(!ME_PROF||!("nickname" in ME_PROF))return; // ฐานข้อมูลยังไม่อัปเดต
+  if(ME_PROF.nickname&&!force)return;
+  sheet({html:`<h3>${force?"แก้ชื่อของฉัน":"ตั้งชื่อที่ทีมจะเห็น"}</h3><p>ใช้แสดงแทนอีเมล ในประวัติการยืม การอนุมัติ และรายชื่อทีม</p>
+    <label class="f">ชื่อเล่น<input type="text" id="nN" value="${esc(ME_PROF.nickname||"")}" placeholder="เช่น เปรม"></label>
+    <label class="f">ชื่อ–นามสกุล<input type="text" id="nF" value="${esc(ME_PROF.full_name||"")}" placeholder="ไม่บังคับ"></label>
+    <div class="acts"><button class="btn soft" data-v="0">${force?"ยกเลิก":"ไว้ทีหลัง"}</button><button class="btn tape" data-v="1">บันทึก</button></div>`,
+  bind:(el,close)=>{el.querySelector('[data-v="0"]').onclick=()=>close();el.querySelector('[data-v="1"]').onclick=async()=>{
+    const n=el.querySelector("#nN").value.trim(),f=el.querySelector("#nF").value.trim();if(!n){toast("ใส่ชื่อเล่น");return;}
+    const{error}=await sb.rpc("set_my_name",{p_nick:n,p_full:f});if(error){toast("บันทึกไม่สำเร็จ");return;}
+    ME_PROF.nickname=n;ME_PROF.full_name=f;ME_NAME=n;$("#acctName").textContent=n+(f?" · "+f:"");close();toast("บันทึกชื่อแล้ว");};}});
+}
 function gate(mode){
   document.body.classList.remove("booting");
   const g=$("#gate");g.hidden=!mode;document.body.classList.toggle("gated",!!mode);
@@ -96,15 +111,23 @@ function gate(mode){
 async function onSession(session){
   if(!session){ready=false;stopRealtime();gate("login");return;}
   ME_EMAIL=session.user.email||"";
-  const{data,error}=await sb.from("profiles").select("role,email").eq("id",session.user.id).maybeSingle();
+  const{data,error}=await sb.from("profiles").select("*").eq("id",session.user.id).maybeSingle();ME_PROF=data||null;ME_NAME=(data&&data.nickname)||"";
   ROLE=(!error&&data&&data.role)||"none";
   if(ROLE!=="admin"&&ROLE!=="staff"){ready=false;$("#pEmail").textContent=ME_EMAIL;gate("pending");return;}
   document.body.classList.toggle("role-staff",ROLE==="staff");document.body.classList.toggle("role-admin",ROLE==="admin");
-  $("#acctEmail").textContent=ME_EMAIL;$("#acctRole").textContent=ROLE_TH[ROLE];
+  $("#acctEmail").textContent=ME_EMAIL;$("#acctName").textContent=ME_NAME?(ME_NAME+(ME_PROF.full_name?" · "+ME_PROF.full_name:"")):"ยังไม่ได้ตั้งชื่อ";$("#acctRole").textContent=ROLE_TH[ROLE];
   gate(null);
-  try{await pullAll();ready=true;setSync("cloud");startRealtime();loadCrew();}
+  try{await pullAll();ready=true;setSync("cloud");startRealtime();loadCrew();askName();loadNames();}
   catch(e){toast("โหลดข้อมูลไม่สำเร็จ: "+(e.message||""));ready=false;setSync("error");}
 }
+const TABKEYS=["scan","list","cal","crew","gear","labels"];
+document.addEventListener("keydown",e=>{
+  if(document.querySelector(".scrim"))return;
+  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||"")||(e.target&&e.target.isContentEditable);
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^Digit[1-6]$/.test(e.code)){e.preventDefault();setTab(TABKEYS[+e.code.slice(5)-1]);return;}
+  // หน้าสแกน: พิมพ์หรือยิงเครื่องสแกน USB ได้เลยโดยไม่ต้องคลิกช่อง
+  if(tab==="scan"&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.length===1&&/[\w-]/.test(e.key)){const m=$("#manualCode");m.focus();}
+});
 function startRealtime(){
   stopRealtime();
   rt=sb.channel("gear-all");
@@ -117,9 +140,11 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ready){sc
 async function authAction(kind){
   const email=$("#aEmail").value.trim(),password=$("#aPass").value;
   if(!email||password.length<6){toast("ใส่อีเมล และรหัสผ่านอย่างน้อย 6 ตัว");return;}
+  if(kind==="up"&&$("#aNames").hidden){$("#aNames").hidden=false;$("#aSignup").textContent="ยืนยันสมัคร";$("#aNick").focus();return;}
+  if(kind==="up"&&!$("#aNick").value.trim()){toast("ใส่ชื่อเล่น");$("#aNick").focus();return;}
   const b=$(kind==="up"?"#aSignup":"#aLogin");b.disabled=true;
   try{
-    const r=kind==="up"?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+    const r=kind==="up"?await sb.auth.signUp({email,password,options:{data:{nickname:$("#aNick").value.trim(),full_name:$("#aFull").value.trim()}}}):await sb.auth.signInWithPassword({email,password});
     if(r.error)throw r.error;
     if(kind==="up"&&!r.data.session)toast("สมัครแล้ว เปิดอีเมลเพื่อยืนยัน แล้วกลับมาเข้าสู่ระบบ");
   }catch(e){const m=e.message||"";toast(/Invalid login/i.test(m)?"อีเมลหรือรหัสผ่านไม่ถูกต้อง":/registered/i.test(m)?"อีเมลนี้สมัครแล้ว ให้กดเข้าสู่ระบบ":/confirm/i.test(m)?"ยังไม่ได้ยืนยันอีเมล":"ทำรายการไม่สำเร็จ: "+m);}
@@ -130,6 +155,7 @@ $("#aSignup").onclick=()=>authAction("up");
 $("#aPass").addEventListener("keydown",e=>{if(e.key==="Enter")authAction("in");});
 $("#pRecheck").onclick=async()=>{const{data}=await sb.auth.getSession();onSession(data.session);};
 $("#pOut").onclick=()=>sb.auth.signOut();
+$("#editName").onclick=()=>askName(true);
 $("#signOut").onclick=async()=>{if(await confirmSheet("ออกจากระบบ?","","ออกจากระบบ",true)){await sb.auth.signOut();}};
 
 /* ---------- helpers ---------- */
@@ -148,7 +174,7 @@ function beep(good){try{actx=actx||new(window.AudioContext||window.webkitAudioCo
 function sheet(build){
   return new Promise(res=>{
     const sc=document.createElement("div");sc.className="scrim";
-    sc.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${build.html}</div>`;
+    sc.innerHTML=`<div class="sheet${build.wide?" wide":""}" role="dialog" aria-modal="true">${build.html}</div>`;
     document.body.appendChild(sc);
     const close=v=>{sc.remove();res(v);};
     sc.addEventListener("click",e=>{if(e.target===sc)close(null);});
@@ -379,7 +405,7 @@ function renderLabels(){
 }
 let prevTok=0;
 $$("#lType button").forEach(b=>b.onclick=()=>{lType=b.dataset.lt;renderLabels();});
-function render(){renderHeader();renderRecent();updateAlerts();if(tab==="list")renderList();if(tab==="gear")renderGear();if(tab==="labels")renderLabels();if(tab==="cal")renderCal();if(tab==="crew")renderCrew();}
+function render(){applyBrand();renderHeader();renderRecent();updateAlerts();if(tab==="list")renderList();if(tab==="gear")renderGear();if(tab==="labels")renderLabels();if(tab==="cal")renderCal();if(tab==="crew")renderCrew();}
 function setTab(t){
   tab=t;["scan","list","gear","labels","cal","crew"].forEach(x=>$("#tab-"+x).hidden=x!==t);
   $$("nav.tabs button").forEach(b=>b.dataset.tab===t?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
@@ -777,6 +803,16 @@ function getLogo(){const src=ST().logo;if(!src)return Promise.resolve(null);if(s
 function shrinkImage(file,max){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height));const c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);res(c.toDataURL("image/png"));};i.onerror=rej;i.src=fr.result;};fr.onerror=rej;fr.readAsDataURL(file);});}
 
 const ctRow=c=>`<div class="row ctrow" style="gap:6px;margin-bottom:6px"><input type="text" class="ctt" list="ctTypes" value="${esc(c.t)}" placeholder="ช่องทาง" aria-label="ชื่อช่องทาง" style="flex:0 0 34%"><input type="text" class="ctv" value="${esc(c.v)}" placeholder="เบอร์ / ไอดี / ลิงก์" aria-label="รายละเอียด"><button type="button" class="iconbtn" data-ctdel aria-label="ลบช่องทาง">×</button></div>`;
+const BRANDS=["#007AFF","#E0563B","#F2A900","#34C759","#0FA3A3","#5856D6","#AF52DE","#FF2D55","#1C1C1E"];
+function applyBrand(){
+  const t=ST(),a=/^#[0-9A-Fa-f]{6}$/.test(t.accent||"")?t.accent:"";
+  if(a)document.documentElement.style.setProperty("--blue",a);else document.documentElement.style.removeProperty("--blue");
+  const br=$("nav.tabs .brand");if(!br)return;
+  br.querySelector("b").textContent=t.org||"Gear Check";br.querySelector("small").textContent=t.org?(t.dept||"ระบบอุปกรณ์และทีมงาน"):"เช็กอุปกรณ์กอง";
+  const ic=br.querySelector("i");
+  if(t.logo){if(!ic.querySelector("img")||ic.querySelector("img").src!==t.logo){ic.innerHTML="";const im=new Image();im.src=t.logo;im.alt="";ic.appendChild(im);}ic.classList.add("img");}
+  else if(ic.classList.contains("img")){ic.classList.remove("img");ic.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8"/></svg>';}
+}
 function openSettings(){
   const t=ST();
   sheet({html:`<h3>ตั้งค่าเอกสารและป้าย</h3>
@@ -785,6 +821,9 @@ function openSettings(){
     <label class="f">ฝ่าย / บรรทัดรอง<input type="text" id="sDept" value="${esc(t.dept)}"></label>
     <label class="f">เบอร์ติดต่อ<input type="text" id="sPhone" value="${esc(t.phone)}" inputmode="tel"></label>
     <div class="logoPrev"><img id="sLogoImg" alt="โลโก้" ${t.logo?`src="${t.logo}"`:"hidden"}><label class="btn soft sm" for="sLogo">${t.logo?"เปลี่ยนโลโก้":"เพิ่มโลโก้"}</label><input type="file" id="sLogo" accept="image/*" class="vh"><button class="btn danger sm" id="sLogoDel" ${t.logo?"":"hidden"}>ลบโลโก้</button></div>
+    <h4>สีประจำแบรนด์</h4>
+    <div class="cpal" id="sAcc">${BRANDS.map(x=>`<button type="button" data-acc="${x}" style="background:${x}" aria-pressed="${x===(t.accent||BRANDS[0])}" aria-label="สี ${x}"></button>`).join("")}<label class="cpick-own" title="เลือกสีเอง"><input type="color" id="sAccIn" value="${esc(t.accent||BRANDS[0])}"></label></div>
+    <p class="note">ใช้กับปุ่ม เมนู และหน้าที่ส่งให้คนนอก (ขอยืม จ้างงาน ลิงก์ทีม) โลโก้และชื่อบริษัทจะขึ้นแทนคำว่า Gear Check</p>
     <h4>ช่องทางติดต่อ (แสดงในหน้าขอยืม)</h4>
     <div id="sCts">${(Array.isArray(t.contacts)&&t.contacts.length?t.contacts:[{t:"โทร",v:t.phone||""}]).map(c=>ctRow(c)).join("")}</div>
     <datalist id="ctTypes"><option value="โทร"><option value="LINE"><option value="อีเมล"><option value="Facebook"><option value="Instagram"><option value="เว็บไซต์"><option value="ที่อยู่รับของ"></datalist>
@@ -802,23 +841,26 @@ function openSettings(){
     <div class="chk"><label><input type="checkbox" id="sCT" ${t.colTime?"checked":""}> แสดงเวลา</label><label><input type="checkbox" id="sCN" ${t.colNote?"checked":""}> ช่องหมายเหตุ</label><label><input type="checkbox" id="sCC" ${t.colCat?"checked":""}> แบ่งตามหมวด</label></div>
     <div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">บันทึกการตั้งค่า</button></div>`,
   bind:(el,close)=>{
-    let logo=t.logo;
+    let logo=t.logo,accent=t.accent||"";
+    const setAcc=x=>{accent=x;el.querySelectorAll("[data-acc]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.acc===x));el.querySelector("#sAccIn").value=x;document.documentElement.style.setProperty("--blue",x);};
+    el.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>setAcc(b.dataset.acc));
+    el.querySelector("#sAccIn").addEventListener("input",e=>setAcc(e.target.value));
     el.querySelector("#sLogo").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
       try{logo=await shrinkImage(f,360);const im=el.querySelector("#sLogoImg");im.src=logo;im.hidden=false;el.querySelector("#sLogoDel").hidden=false;}catch(err){toast("เปิดรูปนี้ไม่ได้");}});
     el.querySelector("#sLogoDel").onclick=()=>{logo="";el.querySelector("#sLogoImg").hidden=true;el.querySelector("#sLogoDel").hidden=true;};
     el.querySelector("#sCtAdd").onclick=()=>{el.querySelector("#sCts").insertAdjacentHTML("beforeend",ctRow({t:"",v:""}));};
     el.querySelector("#sCts").addEventListener("click",e=>{const x=e.target.closest("[data-ctdel]");if(x)x.parentElement.remove();});
-    el.querySelector('[data-v="0"]').onclick=()=>close();
+    el.querySelector('[data-v="0"]').onclick=()=>{applyBrand();close();};
     el.querySelector('[data-v="1"]').onclick=()=>{
       const v=id=>el.querySelector(id).value.trim();
       const contacts=[...el.querySelectorAll("#sCts .ctrow")].map(r=>({t:r.querySelector(".ctt").value.trim(),v:r.querySelector(".ctv").value.trim()})).filter(c=>c.v).slice(0,12);
       setST({org:v("#sOrg"),dept:v("#sDept"),phone:v("#sPhone"),logo,tagHead:v("#sHead"),tagFoot:v("#sFoot"),tagNote:v("#sNote"),
         docTitle:v("#sTitle")||DEF.docTitle,docSub:v("#sSub"),docPrefix:v("#sPre")||"EQ",sig:[0,1,2,3].map(k=>v("#sSig"+k)||DEF.sig[k]),
-        contacts,contactNote:v("#sCtNote"),colTime:el.querySelector("#sCT").checked,colNote:el.querySelector("#sCN").checked,colCat:el.querySelector("#sCC").checked});
+        contacts,contactNote:v("#sCtNote"),accent,colTime:el.querySelector("#sCT").checked,colNote:el.querySelector("#sCN").checked,colCat:el.querySelector("#sCC").checked});
       close();render();toast("บันทึกการตั้งค่าแล้ว");};
   }});
 }
-$("#setBtn2").onclick=openSettings;
+$("#setBtn2").onclick=openSettings;$("#setBtn3").onclick=openSettings;
 $$("#lStyle button").forEach(b=>b.onclick=()=>{setST({lblStyle:b.dataset.st});renderLabels();});
 $("#oCat").onchange=e=>{setST({showCat:e.target.checked});renderLabels();};
 $("#oFoot").onchange=e=>{setST({showFoot:e.target.checked});renderLabels();};
@@ -1071,7 +1113,7 @@ const fDT=ts=>fD(dstr(new Date(ts)))+" "+fT(ts);
 const tSpan=(a,b)=>dstr(new Date(a))===dstr(new Date(b))?fD(dstr(new Date(a)))+" "+fT(a)+"–"+fT(b):fDT(a)+" → "+fDT(b);
 const durTxt=ms=>{let m=Math.round(Math.abs(ms)/60000);const d=Math.floor(m/1440);m-=d*1440;const h=Math.floor(m/60);m-=h*60;return [d?d+" วัน":"",h?h+" ชม.":"",(!d&&m)?m+" น.":""].filter(Boolean).join(" ")||"ไม่ถึง 1 นาที";};
 const nowHM=()=>fT(Date.now());
-function logE(l,k,extra){(l.log||(l.log=[])).push(Object.assign({k,at:Date.now(),by:(typeof ME_EMAIL!=="undefined"?ME_EMAIL:"")},extra||{}));}
+function logE(l,k,extra){(l.log||(l.log=[])).push(Object.assign({k,at:Date.now(),by:(ME_NAME||ME_EMAIL||"")},extra||{}));}
 function conflicts(itemId,a,b,skipLoan){
   if(typeof a==="string")a=tsOf(a,"00:00");if(typeof b==="string")b=tsOf(b,"23:59");
   const out=[];if(!isFinite(a)||!isFinite(b))return out;
@@ -1244,7 +1286,7 @@ const LOGTH={request:"ส่งคำขอผ่านลิงก์",approve:
 function loanSteps(l){
   const log=(l.log||[]).slice();
   if(!log.length){if(l.src==="link")log.push({k:"request",at:l.createdAt});if(l.outAt)log.push({k:"out",at:l.outAt});if(l.returnedAt)log.push({k:"ret",at:l.returnedAt});}
-  const rows=log.filter(x=>x.at).sort((a,b)=>a.at-b.at).map(x=>({cls:"",t:LOGTH[x.k]+(x.k==="out"&&(x.sig||l.hasSig)?" + เซ็นรับ":""),sub:x.k==="extend"?"กำหนดใหม่ "+fDT(tsOf(x.to,x.toT)):x.by?"โดย "+x.by:"",at:fDT(x.at)}));
+  const rows=log.filter(x=>x.at).sort((a,b)=>a.at-b.at).map(x=>({cls:"",t:LOGTH[x.k]+(x.k==="out"&&(x.sig||l.hasSig)?" + เซ็นรับ":""),sub:x.k==="extend"?"กำหนดใหม่ "+fDT(tsOf(x.to,x.toT)):x.by?"โดย "+(NAMES[String(x.by).toLowerCase()]||x.by):"",at:fDT(x.at)}));
   if(l.status!=="returned"&&l.status!=="rejected"){
     const due=lTo(l),over=Date.now()>due;
     rows.push({cls:over&&l.status==="out"?"x":"p",t:"ครบกำหนดคืน",sub:over&&l.status==="out"?"ยังไม่คืน":"อีก "+durTxt(due-Date.now()),at:fDT(due)});
@@ -1330,7 +1372,7 @@ function reqDetail(id){
     try{await must(sb.from("requests").update({status:ok?"approved":"rejected",reply,alt,updated_at:new Date().toISOString()}).eq("id",id));}catch(e){toast(/reply|alt|column/i.test(e.message||"")?"ต้องรันไฟล์อัปเดตฐานข้อมูลก่อน (update-2)":"ตอบคำขอไม่สำเร็จ");b.disabled=false;return;}
     d.status=ok?"approved":"rejected";
     if(ok){const its=items.filter(i=>S.items.some(x=>x.id===i)),q={};its.forEach(i=>{if(+qm[i]>1)q[i]=+qm[i];});
-      loans().unshift({id:"r_"+id,name:d.name,phone:d.phone,org:d.org||"",note:d.note||"",contact:d.contact||{},reply,qty:q,from:d.from_day,fromT:d.from_time||"09:00",to:d.to_day,toT:d.to_time||"18:00",log:[{k:"request",at:Date.parse(d.created_at)||Date.now()},{k:"approve",at:Date.now(),by:ME_EMAIL}],items:its,status:"approved",src:"link",ref:{reqId:id},createdAt:Date.parse(d.created_at)||Date.now()});save();}
+      loans().unshift({id:"r_"+id,name:d.name,phone:d.phone,org:d.org||"",note:d.note||"",contact:d.contact||{},reply,qty:q,from:d.from_day,fromT:d.from_time||"09:00",to:d.to_day,toT:d.to_time||"18:00",log:[{k:"request",at:Date.parse(d.created_at)||Date.now()},{k:"approve",at:Date.now(),by:ME_NAME||ME_EMAIL}],items:its,status:"approved",src:"link",ref:{reqId:id},createdAt:Date.parse(d.created_at)||Date.now()});save();}
     close();render();toast(ok?"อนุมัติแล้ว":"แจ้งไม่อนุมัติแล้ว");
   });}});
 }
@@ -1339,26 +1381,26 @@ $("#copyLink").onclick=async()=>{const v=$("#borrowLink").value;try{await naviga
 
 /* ----- team management (admin) ----- */
 async function openTeam(){
-  const[m,p]=await Promise.all([sb.from("members").select("*").order("email"),sb.from("profiles").select("email,role").order("email")]);
+  const[m,p]=await Promise.all([sb.from("members").select("*").order("email"),sb.from("profiles").select("*").order("email")]);
   if(m.error){toast("โหลดรายชื่อทีมไม่สำเร็จ");return;}
-  const members=m.data||[],pend=(p.data||[]).filter(x=>x.role==="none");
+  const members=m.data||[],pend=(p.data||[]).filter(x=>x.role==="none");const PN={};(p.data||[]).forEach(x=>PN[x.email]=x);const who=x=>{const q=PN[x.email]||x;return q.nickname?`<b style="font-weight:600">${esc(q.nickname)}</b>${q.full_name?" "+esc(q.full_name):""}<small style="display:block;color:var(--label2);font-size:12px">${esc(x.email)}</small>`:esc(x.email);};
   const signed=new Set((p.data||[]).map(x=>x.email));
   sheet({html:`<h3>ทีมงานและสิทธิ์</h3>
     <p>Admin จัดการได้ทุกอย่าง · ทีมงานสแกน ยืม–คืน และสร้างงานได้ แต่แก้รายการอุปกรณ์ ตั้งค่า และลบข้อมูลไม่ได้</p>
-    ${pend.length?`<div class="gh" style="color:var(--orange)">สมัครแล้ว รอให้สิทธิ์</div><div class="team">${pend.map(x=>`<div class="row" style="margin-bottom:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(x.email)}</span><button class="btn sm" data-grant="${esc(x.email)}">ให้สิทธิ์ทีมงาน</button></div>`).join("")}</div>`:""}
+    ${pend.length?`<div class="gh" style="color:var(--orange)">สมัครแล้ว รอให้สิทธิ์</div><div class="team">${pend.map(x=>`<div class="row" style="margin-bottom:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${who(x)}</span><button class="btn sm" data-grant="${esc(x.email)}">ให้สิทธิ์ทีมงาน</button></div>`).join("")}</div>`:""}
     <div class="gh">สมาชิก</div>
-    <div class="team">${members.map(x=>`<div class="row" style="margin-bottom:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(x.email)}${signed.has(x.email)?"":`<small style="display:block;color:var(--label2);font-size:12px">ยังไม่ได้สมัคร</small>`}</span>
+    <div class="team">${members.map(x=>`<div class="row" style="margin-bottom:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${who(x)}${signed.has(x.email)?"":`<small style="display:block;color:var(--label2);font-size:12px">ยังไม่ได้สมัคร</small>`}</span>
       <select data-role="${esc(x.email)}" aria-label="สิทธิ์ของ ${esc(x.email)}"><option value="staff" ${x.role==="staff"?"selected":""}>ทีมงาน</option><option value="admin" ${x.role==="admin"?"selected":""}>Admin</option></select>
       ${x.email===ME_EMAIL.toLowerCase()?"":`<button class="iconbtn" data-rm="${esc(x.email)}" aria-label="ลบ ${esc(x.email)}" style="color:var(--red)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`}</div>`).join("")}</div>
     <div class="gh">เพิ่มคนเข้าทีม</div>
-    <div class="row"><input type="text" id="tEmail" placeholder="อีเมล" inputmode="email" autocapitalize="off" aria-label="อีเมลสมาชิกใหม่"><select id="tRole" aria-label="สิทธิ์" style="width:auto;flex:none"><option value="staff">ทีมงาน</option><option value="admin">Admin</option></select></div>
+    <div class="row" style="margin-bottom:8px"><input type="text" id="tNick" placeholder="ชื่อเล่น" aria-label="ชื่อเล่นสมาชิกใหม่"><input type="text" id="tFull" placeholder="ชื่อจริง (ไม่บังคับ)" aria-label="ชื่อจริงสมาชิกใหม่"></div><div class="row"><input type="text" id="tEmail" placeholder="อีเมล" inputmode="email" autocapitalize="off" aria-label="อีเมลสมาชิกใหม่"><select id="tRole" aria-label="สิทธิ์" style="width:auto;flex:none"><option value="staff">ทีมงาน</option><option value="admin">Admin</option></select></div>
     <button class="btn tape" id="tAdd">เพิ่มสมาชิก</button>
     <p style="font-size:13px">ให้เขาเปิดแอปแล้วกด "สมัครบัญชีใหม่" ด้วยอีเมลนี้ ระบบจะให้สิทธิ์อัตโนมัติ</p>
     <div class="acts"><button class="btn soft" data-v="0">ปิด</button></div>`,
   bind:(el,close)=>{
     const done=async(q,msg)=>{const{error}=await q;if(error){toast(error.message.includes("admin")?error.message:"ทำรายการไม่สำเร็จ");return;}toast(msg);close();openTeam();};
     el.querySelector('[data-v="0"]').onclick=()=>close();
-    el.querySelector("#tAdd").onclick=()=>{const e=el.querySelector("#tEmail").value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)){toast("อีเมลไม่ถูกต้อง");return;}done(sb.from("members").upsert({email:e,role:el.querySelector("#tRole").value}),"เพิ่ม "+e+" แล้ว");};
+    el.querySelector("#tAdd").onclick=()=>{const e=el.querySelector("#tEmail").value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)){toast("อีเมลไม่ถูกต้อง");return;}const nk=el.querySelector("#tNick").value.trim(),fn=el.querySelector("#tFull").value.trim();done(sb.from("members").upsert(Object.assign({email:e,role:el.querySelector("#tRole").value},nk?{nickname:nk}:{},fn?{full_name:fn}:{})),"เพิ่ม "+(nk||e)+" แล้ว");};
     el.querySelectorAll("[data-grant]").forEach(b=>b.onclick=()=>done(sb.from("members").upsert({email:b.dataset.grant,role:"staff"}),"ให้สิทธิ์แล้ว"));
     el.querySelectorAll("[data-role]").forEach(s=>s.onchange=()=>done(sb.from("members").update({role:s.value}).eq("email",s.dataset.role),"เปลี่ยนสิทธิ์แล้ว"));
     el.querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{close();if(await confirmSheet("เอา "+b.dataset.rm+" ออกจากทีม?","เขาจะใช้แอปไม่ได้จนกว่าจะเพิ่มกลับ","เอาออก",true))done(sb.from("members").delete().eq("email",b.dataset.rm),"เอาออกแล้ว");else openTeam();});
@@ -1415,7 +1457,7 @@ function renderCrew(){
         const js=CR.jobs.filter(j=>j.status!=="cancelled").map(j=>({j,a:CR.asg.find(x=>x.job_id===j.id&&x.crew_id===c.id)})).filter(o=>o.a&&(()=>{const[x,y]=cjSpan(o.j);return x<d1&&d0<y;})());
         h+=`<div class="cg-c${d===today?" today":""}${[0,6].includes(pd(d).getDay())?" we":""}" data-cday="${d}" data-ccrew="${c.id}">${js.map(o=>`<button class="cg-b ${o.a.status}${o.j.status==="tentative"?" tent":""}" data-cjob="${o.j.id}" title="${esc(o.j.title)}"><b>${esc(o.j.title)}</b><small>${esc(o.j.start_time)}–${esc(o.j.end_time)}</small></button>`).join("")}</div>`;});
     });
-    $("#crewGrid").style.gridTemplateColumns=`minmax(112px,150px) repeat(${CW_DAYS},minmax(78px,1fr))`;
+    $("#crewGrid").style.gridTemplateColumns=`minmax(112px,150px) repeat(${CW_DAYS},minmax(64px,1fr))`;
     $("#crewGrid").innerHTML=h;
   }
   // upcoming jobs
@@ -1423,14 +1465,14 @@ function renderCrew(){
   $("#crewUpcoming").innerHTML=up.length?`<div class="agenda">${up.map(j=>{const t=cjTeam(j.id),pend=t.filter(x=>x.status==="pending").length,dec=t.filter(x=>x.status==="declined").length;const[a,b]=cjSpan(j);
     return `<button class="ag" data-cjob="${j.id}"><i class="stripe" style="background:${dec?"var(--red)":pend?"var(--orange)":"var(--green)"}"></i><span class="t"><b>${esc(j.title)}${j.status==="tentative"?" · เผื่อไว้":""}</b><small>${tSpan(a,b)}${j.place?" · "+esc(j.place):""}</small><span class="avs">${t.map(x=>{const c=crewById(x.crew_id);return c?`<span class="av ${x.status}" style="--c:${esc(c.color)}" title="${esc(c.name)} · ${ASG[x.status][0]}">${esc(c.name.slice(0,2))}</span>`:"";}).join("")}</span></span><span class="pill ${dec?"miss":pend?"wait":"ok"}">${dec?"มีคนปฏิเสธ":pend?"รอตอบ "+pend:"พร้อม"}</span></button>`;}).join("")}</div>`:`<div class="empty"><p>ยังไม่มีงานที่จะถึง</p></div>`;
   // crew list
-  $("#crewList").innerHTML=CR.crew.length?`<div class="agenda">${CR.crew.map(c=>`<div class="ag static crow2"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}${c.active?"":" · ปิดใช้"}</b><small>${esc(c.position||"–")}${c.is_public?"":" · ไม่แสดงในหน้าจ้าง"}</small></span><button class="btn soft sm" data-clink="${c.id}">ส่งลิงก์</button>${ROLE==="admin"?`<button class="iconbtn" data-cedit="${c.id}" aria-label="แก้ ${esc(c.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>`:""}</div>`).join("")}</div>`:"";
+  $("#crewList").innerHTML=CR.crew.length?`<div class="agenda">${CR.crew.map(c=>`<div class="ag static crow2"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}${c.full_name?` <span style="font-weight:400;color:var(--label2)">${esc(c.full_name)}</span>`:""}${c.active?"":" · ปิดใช้"}</b><small>${esc(c.position||"–")}${c.is_public?"":" · ไม่แสดงในหน้าจ้าง"}</small></span><button class="btn soft sm" data-clink="${c.id}">ส่งลิงก์</button>${ROLE==="admin"?`<button class="iconbtn" data-cedit="${c.id}" aria-label="แก้ ${esc(c.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>`:""}</div>`).join("")}</div>`:"";
 }
 function crewEdit(c){
   if(ROLE!=="admin"){toast("เฉพาะ admin แก้รายชื่อทีมงาน");return;}
   const isNew=!c;c=c||{id:uid(),name:"",position:"",phone:"",line:"",color:CPAL[CR.crew.length%CPAL.length],note:"",is_public:true,active:true,sort:CR.crew.length};
   let color=c.color;
   sheet({html:`<h3>${isNew?"เพิ่มทีมงาน":"แก้ทีมงาน"}</h3>
-    <label class="f">ชื่อ<input type="text" id="cN" value="${esc(c.name)}" placeholder="เช่น ต้น"></label>
+    <div class="g2"><label class="f">ชื่อเล่น<input type="text" id="cN" value="${esc(c.name)}" placeholder="เช่น ต้น"></label><label class="f">ชื่อ–นามสกุล<input type="text" id="cF" value="${esc(c.full_name||"")}" placeholder="ไม่บังคับ"></label></div>
     <label class="f">ตำแหน่ง<input type="text" id="cP" value="${esc(c.position)}" placeholder="เช่น ช่างภาพ, ไฟ, เสียง" list="posList"></label>
     <datalist id="posList">${[...new Set(CR.crew.map(x=>x.position).filter(Boolean).concat(["ผู้กำกับ","ช่างภาพ","ผู้ช่วยช่างภาพ","ไฟ","เสียง","โปรดิวเซอร์","อาร์ต","ตัดต่อ"]))].map(p=>`<option value="${esc(p)}">`).join("")}</datalist>
     <div class="g2"><label class="f">เบอร์<input type="text" id="cT" value="${esc(c.phone)}" inputmode="tel"></label><label class="f">LINE<input type="text" id="cL" value="${esc(c.line)}"></label></div>
@@ -1445,7 +1487,7 @@ function crewEdit(c){
     const dl=el.querySelector("#cDel");if(dl)dl.onclick=async()=>{close();if(!await confirmSheet("ลบ "+c.name+"?","คิวงานของคนนี้จะถูกลบด้วย ถ้าแค่หยุดใช้ ให้ปิด 'ใช้งานอยู่' แทน","ลบทีมงาน",true))return;const{error}=await sb.from("crew").delete().eq("id",c.id);if(error)toast("ลบไม่สำเร็จ");loadCrew();};
     el.querySelector('[data-v="1"]').onclick=async()=>{
       const v=id=>el.querySelector(id).value.trim();if(!v("#cN")){el.querySelector("#cN").focus();return;}
-      const row={id:c.id,name:v("#cN"),position:v("#cP"),phone:v("#cT"),line:v("#cL"),color,is_public:el.querySelector("#cPub").checked,active:el.querySelector("#cAct").checked,sort:c.sort||0,updated_at:new Date().toISOString()};
+      const row=Object.assign({id:c.id,name:v("#cN"),position:v("#cP"),phone:v("#cT"),line:v("#cL"),color,is_public:el.querySelector("#cPub").checked,active:el.querySelector("#cAct").checked,sort:c.sort||0,updated_at:new Date().toISOString()},(v("#cF")||c.full_name)?{full_name:v("#cF")}:{});
       const{error}=await sb.from("crew").upsert(row);if(error){toast("บันทึกไม่สำเร็จ");return;}close();toast("บันทึกแล้ว");loadCrew();};
   }});
 }
@@ -1459,7 +1501,7 @@ function cjEdit(j,pre){
   const isNew=!j;pre=pre||{};
   j=j||{id:uid(),title:"",client:"",place:"",day:pre.day||dstr(new Date()),day_end:null,start_time:"08:00",end_time:"18:00",note:"",status:"confirmed",source:"internal"};
   const sel=new Set(isNew?(pre.crew||[]):cjTeam(j.id).map(a=>a.crew_id));
-  sheet({html:`<h3>${isNew?"งานใหม่":"แก้งาน"}</h3>
+  sheet({wide:true,html:`<h3>${isNew?"งานใหม่":"แก้งาน"}</h3>
     <label class="f">ชื่องาน<input type="text" id="jT" value="${esc(j.title)}" placeholder="เช่น MV ศิลปิน A"></label>
     <div class="g2"><label class="f">ลูกค้า<input type="text" id="jC" value="${esc(j.client)}"></label><label class="f">สถานที่<input type="text" id="jP" value="${esc(j.place)}"></label></div>
     <div class="g2"><label class="f">วันเริ่ม<input type="date" id="jD" value="${esc(j.day)}"></label><label class="f">วันจบ<input type="date" id="jE" value="${esc(j.day_end||j.day)}"></label></div>
@@ -1510,7 +1552,7 @@ function cjDetail(j){
 }
 function hireDetail(h){
   if(!h)return;const a=tsOf(h.day,h.start_time),b=tsOf(h.day_end,h.end_time);const sel=new Set(h.crew||[]);
-  sheet({html:`<h3>คำขอจ้างจาก ${esc(h.name)}</h3>
+  sheet({wide:true,html:`<h3>คำขอจ้างจาก ${esc(h.name)}</h3>
     <div class="kv"><div><span>เบอร์</span><b>${esc(h.phone)}</b></div>${contactKv(h.contact)}${h.org?`<div><span>บริษัท</span><b>${esc(h.org)}</b></div>`:""}${h.title?`<div><span>งาน</span><b>${esc(h.title)}</b></div>`:""}<div><span>วันเวลา</span><b>${tSpan(a,b)}</b></div>${h.place?`<div><span>สถานที่</span><b>${esc(h.place)}</b></div>`:""}${h.note?`<div><span>รายละเอียด</span><b>${esc(h.note)}</b></div>`:""}</div>
     <div class="gh">ทีมงานที่ขอ (เลือกปรับได้)</div><div class="cpick" id="hCrew"></div>
     <div class="gh">ข้อความถึงลูกค้า</div>

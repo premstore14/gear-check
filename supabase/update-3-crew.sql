@@ -89,6 +89,64 @@ create policy hire_delete on public.hire_requests for delete using (public.is_ad
 grant select, insert, update, delete on public.crew, public.crew_jobs, public.crew_assign, public.hire_requests to authenticated;
 revoke all on public.crew, public.crew_jobs, public.crew_assign, public.hire_requests from anon;
 
+-- ---------- ชื่อเล่น / ชื่อจริง แทนอีเมล ----------
+alter table public.profiles add column if not exists nickname text not null default '';
+alter table public.profiles add column if not exists full_name text not null default '';
+alter table public.members  add column if not exists nickname text not null default '';
+alter table public.members  add column if not exists full_name text not null default '';
+alter table public.crew     add column if not exists full_name text not null default '';
+-- ทุกคนในทีมเห็นชื่อกันได้ (ใช้แสดง "โดย ..." ในประวัติ)
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select using (id = auth.uid() or public.is_member());
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r text; nk text; fn text;
+begin
+  nk := left(coalesce(trim(new.raw_user_meta_data->>'nickname'), ''), 40);
+  fn := left(coalesce(trim(new.raw_user_meta_data->>'full_name'), ''), 120);
+  if not exists (select 1 from public.profiles where role = 'admin') then
+    r := 'admin';
+    insert into public.members(email, role) values (lower(new.email), 'admin')
+      on conflict (email) do update set role = 'admin';
+  else
+    r := coalesce((select role from public.members where email = lower(new.email)), 'none');
+  end if;
+  if nk = '' then nk := coalesce((select nickname from public.members where email = lower(new.email)), ''); end if;
+  if fn = '' then fn := coalesce((select full_name from public.members where email = lower(new.email)), ''); end if;
+  insert into public.profiles(id, email, role, nickname, full_name) values (new.id, lower(new.email), r, nk, fn)
+    on conflict (id) do update set email = excluded.email, role = excluded.role, nickname = excluded.nickname, full_name = excluded.full_name;
+  update public.members set nickname = nk, full_name = fn where email = lower(new.email) and (nk <> '' or fn <> '');
+  return new;
+end $$;
+
+create or replace function public.set_my_name(p_nick text, p_full text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare em text;
+begin
+  if auth.uid() is null then raise exception 'ต้องเข้าสู่ระบบ'; end if;
+  if coalesce(trim(p_nick), '') = '' then raise exception 'ใส่ชื่อเล่น'; end if;
+  update profiles set nickname = left(trim(p_nick), 40), full_name = left(coalesce(trim(p_full), ''), 120)
+   where id = auth.uid() returning email into em;
+  update members set nickname = left(trim(p_nick), 40), full_name = left(coalesce(trim(p_full), ''), 120) where email = em;
+  return em is not null;
+end $$;
+revoke all on function public.set_my_name(text,text) from public;
+grant execute on function public.set_my_name(text,text) to authenticated;
+
+-- ---------- แบรนด์ของคุณ (ชื่อ สี โลโก้) ใช้ในหน้าสาธารณะทุกหน้า ----------
+create or replace function public.public_brand() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'org',    coalesce(data->>'org', ''),
+    'dept',   coalesce(data->>'dept', ''),
+    'accent', case when coalesce(data->>'accent','') ~ '^#[0-9A-Fa-f]{6}$' then data->>'accent' else '' end,
+    'logo',   case when length(coalesce(data->>'logo','')) between 1 and 300000 and data->>'logo' like 'data:image/%' then data->>'logo' else '' end
+  ) from settings where id = 1;
+$$;
+revoke all on function public.public_brand() from public;
+grant execute on function public.public_brand() to anon, authenticated;
+
 -- ---------- หน้าจ้างงาน (คนนอก): เห็นแค่ช่วงเวลาที่ติดคิว ----------
 create or replace function public.crew_public() returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -150,7 +208,7 @@ create or replace function public.crew_me(p_token uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select case when c.id is null then null else jsonb_build_object(
     'org', coalesce((select data->>'org' from settings where id = 1), ''),
-    'name', c.name, 'pos', c.position, 'color', c.color,
+    'name', c.name, 'full', c.full_name, 'pos', c.position, 'color', c.color,
     'jobs', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', j.id, 'title', j.title, 'client', j.client, 'place', j.place, 'note', j.note,
