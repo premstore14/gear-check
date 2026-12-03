@@ -16,7 +16,9 @@ const durTxt=ms=>{let m=Math.round(Math.abs(ms)/60000);const d=Math.floor(m/1440
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2600);}
 const sb=(window.supabase&&window.SUPABASE_URL&&!/YOUR-/.test(window.SUPABASE_URL))?window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:false}}):null;
 const TOKEN=new URLSearchParams(location.search).get("t")||"";
-let ME=null,view="pending",openWhy="";
+let ME=null,view="pending",openWhy="",openCS="";
+function mapLink(place,map){const m=String(map||"").trim();if(/^https:\/\//i.test(m))return m;const ll=m.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);if(ll)return "https://www.google.com/maps/search/?api=1&query="+ll[1]+","+ll[2];const q=m||String(place||"").trim();return q?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q):"";}
+function mapEmbed(place,map){const m=String(map||"").trim();let q="";const ll=m.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);if(ll)q=ll[1]+","+ll[2];else{const at=m.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||m.match(/[?&]q(?:uery)?=(-?\d+\.\d+),(-?\d+\.\d+)/);if(at)q=at[1]+","+at[2];else if(m&&!/^https?:/i.test(m))q=m;else q=String(place||"").trim();}return q?"https://maps.google.com/maps?q="+encodeURIComponent(q)+"&z=15&output=embed":"";}
 const IC={clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>'};
 const span=j=>{const a=tsOf(j.from,j.ft);let e=tsOf(j.to,j.tt);if(e<=a)e+=86400000;return[a,e];};
 const live=j=>j.jstatus!=="cancelled"&&j.status!=="declined";
@@ -31,8 +33,11 @@ function card(j){
     <div class="dt"><small>${d.toLocaleDateString("th-TH",{month:"short"})}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("th-TH",{weekday:"short"})}</small></div>
     <div class="bd"><span class="tag ${st[1]}">${st[0]}</span>${j.jstatus==="tentative"?`<span class="tag tent">เผื่อไว้</span>`:""}
       <h3>${esc(j.title)}</h3>
-      <div class="meta"><span>${IC.clock}${tSpan(a,e)} · ${durTxt(e-a)}</span>${j.place?`<span>${IC.pin}<a href="https://www.google.com/maps/search/${encodeURIComponent(j.place)}" target="_blank" rel="noopener">${esc(j.place)}</a></span>`:""}${j.client?`<span>${IC.user}${esc(j.client)}</span>`:""}</div>
+      ${j.mycall?`<div class="mycall">เวลาเรียกของคุณ <b>${esc(j.mycall)}</b></div>`:""}
+      <div class="meta"><span>${IC.clock}${tSpan(a,e)} · ${durTxt(e-a)}</span>${(j.place||(j.sheet||{}).map)?`<span>${IC.pin}<a href="${esc(mapLink(j.place,(j.sheet||{}).map))}" target="_blank" rel="noopener">${esc(j.place||"เปิดแผนที่")}</a></span>`:""}${j.client?`<span>${IC.user}${esc(j.client)}</span>`:""}</div>
       ${j.note?`<div class="note">${esc(j.note)}</div>`:""}
+      ${j.jstatus!=="cancelled"?`<button class="cs-btn" data-cs="${esc(j.id)}">${openCS===j.id?"ซ่อน Call Sheet":"เปิด Call Sheet · แผนที่ · ตารางเวลา"}</button>`:""}
+      ${openCS===j.id?csView(j):""}
       ${(j.gear||[]).length?`<div class="gear"><b>อุปกรณ์ที่ใช้</b>${j.gear.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
       ${(j.team||[]).length?`<div class="team">${j.team.map(t=>`<span class="${esc(t.status)}">${esc(t.name)}${t.pos?" · "+esc(t.pos):""}</span>`).join("")}</div>`:""}
       ${j.reason&&j.status==="declined"?`<div class="note">เหตุผลของคุณ: ${esc(j.reason)}</div>`:""}
@@ -42,6 +47,11 @@ function card(j){
       <div class="why${openWhy===j.id?" show":""}" data-why="${esc(j.id)}"><div class="q">${["ติดงานอื่น","ไม่สบาย","ติดธุระ","เดินทางไม่สะดวก"].map(q=>`<button type="button" data-q="${q}">${q}</button>`).join("")}</div><textarea placeholder="บอกเหตุผลให้หัวหน้า (ไม่บังคับ)"></textarea><div class="acts2"><button class="btn soft" data-cancelwhy>กลับ</button><button class="btn danger" data-sendno="${esc(j.id)}">ยืนยันปฏิเสธ</button></div></div>
     </div></article>`;
 }
+function csView(j){const sh=j.sheet||{},emb=mapEmbed(j.place,sh.map),ml=mapLink(j.place,sh.map),sch=(sh.schedule||[]).filter(r=>r.t||r.d);
+  return `<div class="cs">${emb?`<iframe class="cs-map" src="${esc(emb)}" loading="lazy" title="แผนที่"></iframe>`:""}${ml?`<a class="btn wide cs-go" href="${esc(ml)}" target="_blank" rel="noopener">นำทางด้วย Google Maps</a>`:""}
+    ${sch.length?`<div class="cs-h">ตารางเวลา</div><div class="cs-sch">${sch.map(r=>`<div><b>${esc(r.t||"")}</b><span>${esc(r.d||"")}</span></div>`).join("")}</div>`:""}
+    ${(j.team||[]).length?`<div class="cs-h">ทีมงานในกอง</div><div class="cs-team">${j.team.filter(t=>t.status!=="declined").map(t=>`<div><span><b>${esc(t.name)}</b> ${esc(t.pos||"")}${t.call?` · เรียก ${esc(t.call)}`:""}</span>${t.phone?`<a href="tel:${esc(String(t.phone).replace(/[^0-9+]/g,""))}">${esc(t.phone)}</a>`:""}</div>`).join("")}</div>`:""}
+    <div class="cs-kv">${sh.parking?`<div><span>ที่จอดรถ</span><b>${esc(sh.parking)}</b></div>`:""}${sh.dress?`<div><span>แต่งกาย / เตรียม</span><b>${esc(sh.dress)}</b></div>`:""}${sh.hospital?`<div><span>โรงพยาบาลใกล้สุด</span><b>${esc(sh.hospital)}</b></div>`:""}${ME.orgPhone?`<div><span>ติดต่อออฟฟิศ</span><b><a href="tel:${esc(String(ME.orgPhone).replace(/[^0-9+]/g,""))}">${esc(ME.orgPhone)}</a></b></div>`:""}</div></div>`;}
 function render(){
   if(!ME)return;
   document.title="คิวงาน · "+ME.name;
@@ -82,6 +92,7 @@ $("#mList").addEventListener("click",e=>{
   if(x=g("[data-ok]")){x.disabled=true;respond(x.dataset.ok,"accepted");return;}
   if(x=g("[data-no]")){const j=(ME.jobs||[]).find(z=>z.id===x.dataset.no);if(j&&j.status==="declined"){respond(j.id,"accepted");return;}openWhy=x.dataset.no;render();const w=document.querySelector(`[data-why="${CSS.escape(openWhy)}"] textarea`);w&&w.focus();return;}
   if(g("[data-cancelwhy]")){openWhy="";render();return;}
+  if(x=g("[data-cs]")){openCS=openCS===x.dataset.cs?"":x.dataset.cs;render();return;}
   if(x=g("[data-q]")){const t=x.closest(".why").querySelector("textarea");t.value=x.dataset.q;return;}
   if(x=g("[data-sendno]")){const t=x.closest(".why").querySelector("textarea").value.trim();x.disabled=true;respond(x.dataset.sendno,"declined",t);return;}
   if(x=g("[data-ics]")){const j=(ME.jobs||[]).find(z=>z.id===x.dataset.ics);if(j)ics(j);}
@@ -92,6 +103,6 @@ $("#mWeek").addEventListener("click",e=>{const b=e.target.closest("[data-day]");
   if(!j){toast(fD(d)+" ว่าง");return;}view=j.status==="pending"?"pending":"up";render();const el=document.getElementById("j-"+j.id);el&&el.scrollIntoView({behavior:"smooth",block:"center"});});
 $("#mRefresh").onclick=()=>{load();toast("อัปเดตแล้ว");};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
-setInterval(()=>{if(!document.hidden&&!openWhy)load();},60000);
+setInterval(()=>{if(!document.hidden&&!openWhy&&!openCS)load();},60000);
 load();
 })();
