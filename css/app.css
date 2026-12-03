@@ -583,3 +583,18 @@ nav.tabs .kbd{display:none}
   .iconbtn,.btn,.cg-b,.ag,.item{cursor:pointer}
   #manualCode::placeholder{color:var(--label2)}
 }
+/* gear picker (sheets) */
+.gp-kits{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.gp-kits button{border:0;background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue);font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:99px;cursor:pointer}
+.gp-sel,.gp-list{background:var(--card);border-radius:12px;overflow:hidden}
+.gp-sel{margin-bottom:8px}
+.gp-list{max-height:220px;overflow-y:auto}
+.gp-r{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:.5px solid var(--sep);cursor:pointer}
+.gp-r:first-child{border-top:0}
+.gp-r.on .box{background:var(--blue);box-shadow:none}.gp-r.on .box svg{opacity:1}
+.gp-r .t{flex:1;min-width:0}.gp-r .t b{display:block;font-weight:500;font-size:15px}
+.gp-r .t small{font-size:12px;color:var(--label2)}.gp-r em{color:var(--orange);font-style:normal}
+.gp-q{display:flex;align-items:center;gap:4px}
+.gp-q button{width:28px;height:28px;border-radius:8px;border:0;background:var(--fill);color:var(--blue);font-size:17px;font-weight:600;cursor:pointer}
+.gp-q b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
+.gp-s{margin-bottom:6px}.gp-s input{padding-left:14px}

@@ -54,6 +54,10 @@ function render(){
         return `<div role="button" tabindex="0" class="tile${on?" on":""}${short?" busy":""}" data-pi="${esc(i.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><b>${esc(i.name)}</b><span class="cat">${esc(i.cat||"อื่น ๆ")} · <code>${esc(i.code)}</code></span>${on&&Q>1?stepper(i.id,n,Q):""}<span class="st">${st}</span></div>`;}).join("")}</div>`:"")||`<div class="empty"><p>ไม่พบอุปกรณ์ที่ค้นหา</p></div>`;
     }
   }
+  const kits=(CAT.kits||[]).filter(k=>Object.keys(k.items||{}).some(id=>byId(id)));
+  $("#bKits").innerHTML=kits.length?`<p class="klabel">ชุดอุปกรณ์ · กดเพื่อเลือกทั้งชุด</p><div class="kits">${kits.map(k=>{const ids=Object.keys(k.items).filter(byId),need=id=>Math.min(qtyOf(id),Math.max(1,+k.items[id]||1));
+    const on=ids.every(id=>(sel.get(id)||0)>=need(id)),busy=ok&&ids.some(id=>freeOf(id,F,T)<need(id));
+    return `<div role="button" tabindex="0" class="kit${on?" on":""}${busy?" busy":""}" data-kit="${esc(k.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><span class="kh"><i>SET</i><b>${esc(k.name)}</b></span>${k.note?`<small>${esc(k.note)}</small>`:""}<small>${ids.map(id=>esc(byId(id).name)+(need(id)>1?" ×"+need(id):"")).join(" · ")}</small><span class="st">${busy?"บางชิ้นไม่ว่างช่วงนี้":"ว่างทั้งชุด"}</span></div>`;}).join("")}</div>`:"";
   $("#bCount").textContent=sel.size?"เลือกแล้ว "+nSel()+" ชิ้น":"";
   $("#sWho").textContent=v("#bName")?(v("#bName")+(v("#bPhone")?" · "+v("#bPhone"):"")):"–";
   $("#sWhen").textContent=ok?tSpan(F,T):"–";
@@ -95,7 +99,7 @@ async function loadCatalog(){
   if(!sb){loaded=true;$("#bItems").innerHTML=`<div class="empty"><p>หน้านี้ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์</p></div>`;return;}
   const{data,error}=await sb.rpc("public_catalog");
   if(error){$("#bItems").innerHTML=`<div class="empty"><p>โหลดรายการอุปกรณ์ไม่สำเร็จ ลองเปิดหน้านี้ใหม่</p></div>`;return;}
-  CAT=Object.assign({items:[],busy:[],org:"",contacts:[],contactNote:"",phone:""},data||{});
+  CAT=Object.assign({items:[],busy:[],kits:[],org:"",contacts:[],contactNote:"",phone:""},data||{});
   CAT.busy=(CAT.busy||[]).map(b=>({i:b.i,n:Math.max(1,+b.n||1),a:tsOf(b.f,b.ft||"00:00"),b:tsOf(b.t,b.tt||"23:59")}));
   [...sel.keys()].forEach(id=>{if(!byId(id))sel.delete(id);else sel.set(id,Math.min(sel.get(id),qtyOf(id)));});
   loaded=true;renderOwner();render();
@@ -113,6 +117,9 @@ $("#bItems").addEventListener("click",e=>{
   if(inc||dec){const id=(inc||dec).dataset[inc?"inc":"dec"];sel.set(id,Math.min(qtyOf(id),Math.max(1,(sel.get(id)||1)+(inc?1:-1))));render();return;}
   const b=e.target.closest("[data-pi]");if(b)toggleItem(b.dataset.pi);});
 $("#bItems").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-pi]")){e.preventDefault();toggleItem(e.target.dataset.pi);}});
+$("#bKits").addEventListener("click",e=>{const b=e.target.closest("[data-kit]");if(!b)return;const k=(CAT.kits||[]).find(x=>x.id===b.dataset.kit);if(!k)return;
+  const ids=Object.keys(k.items).filter(byId),need=id=>Math.min(qtyOf(id),Math.max(1,+k.items[id]||1));
+  if(ids.every(id=>(sel.get(id)||0)>=need(id)))ids.forEach(id=>sel.delete(id));else ids.forEach(id=>sel.set(id,Math.max(sel.get(id)||0,need(id))));render();});
 $("#sSel").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;sel.delete(b.dataset.rm);render();});
 $("#bCats").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;catF=b.dataset.c;render();});
 $("#bPref").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;pref=b.dataset.v;render();});

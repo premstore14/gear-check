@@ -66,3 +66,6 @@ body.me{font-size:16px;background:var(--bg)}
 .foot{text-align:center;font-size:12px;color:var(--label2);margin-top:20px}
 .foot button{border:0;background:none;color:var(--blue);font:inherit;font-size:12px;cursor:pointer}
 @media (min-width:700px){.mw{padding-top:32px}.mhero{padding:28px 28px 22px}.mhero h1{font-size:30px}.week{grid-template-columns:repeat(14,1fr)}}
+.jc .gear{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.jc .gear b{width:100%;font-size:12px;font-weight:600;color:var(--label2)}
+.jc .gear span{font-size:12px;padding:4px 9px;border-radius:8px;background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue)}

@@ -355,7 +355,7 @@ function renderList(){
     return `<button class="item ${d?"done":""}" data-tog="${i.id}" aria-pressed="${!!d}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}${d?" · "+tm(d):""}</code></span>${pill}</button>`;
   }).join("")}</div></div>`).join("");
 }
-function renderGear(){
+function renderGear(){renderKits();
   $("#catList").innerHTML=cats().map(c=>`<option value="${esc(c)}">`).join("");
   $("#gCount").textContent=S.items.length||"";
   const q=$("#gSearch").value.trim().toLowerCase();
@@ -1114,11 +1114,12 @@ const tSpan=(a,b)=>dstr(new Date(a))===dstr(new Date(b))?fD(dstr(new Date(a)))+"
 const durTxt=ms=>{let m=Math.round(Math.abs(ms)/60000);const d=Math.floor(m/1440);m-=d*1440;const h=Math.floor(m/60);m-=h*60;return [d?d+" วัน":"",h?h+" ชม.":"",(!d&&m)?m+" น.":""].filter(Boolean).join(" ")||"ไม่ถึง 1 นาที";};
 const nowHM=()=>fT(Date.now());
 function logE(l,k,extra){(l.log||(l.log=[])).push(Object.assign({k,at:Date.now(),by:(ME_NAME||ME_EMAIL||"")},extra||{}));}
-function conflicts(itemId,a,b,skipLoan){
+function conflicts(itemId,a,b,skipLoan,skipCrew){
   if(typeof a==="string")a=tsOf(a,"00:00");if(typeof b==="string")b=tsOf(b,"23:59");
   const out=[];if(!isFinite(a)||!isFinite(b))return out;
   loans().forEach(l=>{if(l.id!==skipLoan&&ACTIVE.includes(l.status)&&(l.items||[]).includes(itemId)){const x=lFrom(l),y=isOver(l)?Math.max(lTo(l),Date.now()):lTo(l);if(a<y&&x<b)out.push(tSpan(x,y)+" · ยืม: "+l.name);}});
   S.jobs.forEach(j=>{if(j.day&&jobGear(j).includes(itemId)){const x=jFrom(j),y=jTo(j);if(a<y&&x<b)out.push(tSpan(x,y)+" · งาน "+j.name);}});
+  if(typeof CR!=="undefined"&&CR.jobs)crewGearConflicts(itemId,a,b,skipCrew).forEach(x=>out.push(x));
   return out;
 }
 function pendingReqs(){
@@ -1418,7 +1419,7 @@ if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceW
 })();
 
 /* ---------- crew queue (หัวหน้างานจัดคิวทีม) ---------- */
-var CR={crew:[],jobs:[],asg:[],hires:[],loaded:false,missing:false};
+var CR={crew:[],jobs:[],asg:[],hires:[],kits:[],loaded:false,missing:false};
 let cwStart=null;const CW_DAYS=14;
 const CPAL=["#007AFF","#34C759","#FF9500","#AF52DE","#FF2D55","#5AC8FA","#FFCC00","#8E8E93","#30B0C7","#A2845E"];
 const ASG={pending:["รอตอบรับ","wait"],accepted:["รับงานแล้ว","ok"],declined:["ปฏิเสธ","miss"]};
@@ -1430,9 +1431,9 @@ const crewLink=c=>{try{return new URL("crew.html?t="+c.token,location.href).href
 async function loadCrew(){
   if(!sb||!ready)return;
   const since=addD(dstr(new Date()),-120);
-  const[c,j,a,h]=await Promise.all([sb.from("crew").select("*").order("sort").order("name"),sb.from("crew_jobs").select("*").gte("day",since).order("day"),sb.from("crew_assign").select("*"),sb.from("hire_requests").select("*").eq("status","pending").order("created_at")]);
+  const[c,j,a,h,kk]=await Promise.all([sb.from("crew").select("*").order("sort").order("name"),sb.from("crew_jobs").select("*").gte("day",since).order("day"),sb.from("crew_assign").select("*"),sb.from("hire_requests").select("*").eq("status","pending").order("created_at"),sb.from("kits").select("*").order("sort").order("name")]);
   if(c.error){CR.missing=/crew|relation|schema cache|does not exist/i.test(c.error.message||"");CR.loaded=true;if(tab==="crew")renderCrew();return;}
-  CR.missing=false;CR.crew=c.data||[];CR.jobs=j.data||[];CR.asg=a.data||[];CR.hires=h.error?[]:h.data||[];CR.loaded=true;
+  CR.missing=false;CR.crew=c.data||[];CR.jobs=j.data||[];CR.asg=a.data||[];CR.hires=h.error?[]:h.data||[];CR.kits=kk.error?[]:kk.data||[];CR.loaded=true;if(tab==="gear")renderKits();
   updateAlerts();if(tab==="crew")renderCrew();
 }
 let crewT=null;const scheduleCrew=()=>{clearTimeout(crewT);crewT=setTimeout(loadCrew,400);};
@@ -1441,7 +1442,7 @@ function renderCrew(){
   try{$("#hireLink").value=new URL("hire.html",location.href).href.split("#")[0];}catch(e){}
   if(CR.missing||!CR.loaded){$("#crewGrid").innerHTML="";$("#crewUpcoming").innerHTML="";$("#crewList").innerHTML="";$("#hireBox").innerHTML="";return;}
   // pending hire requests
-  $("#hireBox").innerHTML=CR.hires.length?`<div class="gh" style="color:var(--orange)"><span>คำขอจ้างงานรอตอบ</span><span>${CR.hires.length}</span></div><div class="agenda">${CR.hires.map(h=>`<button class="ag" data-hire="${h.id}"><i class="stripe" style="background:var(--orange)"></i><span class="t"><b>${esc(h.title||"งานจ้าง")} · ${esc(h.name)}</b><small>${tSpan(tsOf(h.day,h.start_time),tsOf(h.day_end,h.end_time))} · ${(h.crew||[]).map(id=>esc((crewById(id)||{}).name||"?")).join(", ")}</small></span><span class="pill wait">รอตอบ</span></button>`).join("")}</div>`:"";
+  $("#hireBox").innerHTML=CR.hires.length?`<div class="gh" style="color:var(--orange)"><span>คำขอจ้างงานรอตอบ</span><span>${CR.hires.length}</span></div><div class="agenda">${CR.hires.map(h=>`<button class="ag" data-hire="${h.id}"><i class="stripe" style="background:var(--orange)"></i><span class="t"><b>${esc(h.title||"งานจ้าง")} · ${esc(h.name)}</b><small>${tSpan(tsOf(h.day,h.start_time),tsOf(h.day_end,h.end_time))} · ${[(h.crew||[]).map(id=>esc((crewById(id)||{}).name||"?")).join(", "),Object.keys(h.items||{}).length?"อุปกรณ์ "+Object.keys(h.items).length+" รายการ":""].filter(Boolean).join(" · ")}</small></span><span class="pill wait">รอตอบ</span></button>`).join("")}</div>`:"";
   // timeline
   if(!cwStart)cwStart=dstr(new Date());
   const days=Array.from({length:CW_DAYS},(_,k)=>addD(cwStart,k)),today=dstr(new Date());
@@ -1508,6 +1509,7 @@ function cjEdit(j,pre){
     <div class="g2"><label class="f">คอล<input type="time" id="jS" value="${esc(j.start_time)}" step="900"></label><label class="f">เลิก<input type="time" id="jW" value="${esc(j.end_time)}" step="900"></label></div>
     <div class="chips" id="jSt" role="group"><button type="button" data-st="confirmed" aria-pressed="${j.status!=="tentative"}">ยืนยันแล้ว</button><button type="button" data-st="tentative" aria-pressed="${j.status==="tentative"}">เผื่อไว้ (ยังไม่ชัวร์)</button></div>
     <div class="gh">ทีมงาน</div><div class="cpick" id="jCrew"></div>
+    <div class="gh"><span>อุปกรณ์ที่ใช้ในงานนี้</span><span>กดชุดเพื่อเพิ่มทั้งชุด</span></div><div class="gp" id="jGear"></div>
     <label class="f">โน้ตถึงทีม<textarea id="jN" style="min-height:70px">${esc(j.note)}</textarea></label>
     <div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">${isNew?"สร้างงาน":"บันทึก"}</button></div>`,
   bind:(el,close)=>{
@@ -1516,15 +1518,17 @@ function cjEdit(j,pre){
     const span=()=>{const v=id=>el.querySelector(id).value;const d=v("#jD"),e=v("#jE")>d?v("#jE"):d;return cjSpan({day:d,day_end:e,start_time:v("#jS"),end_time:v("#jW")});};
     const draw=()=>{const[a,b]=span();el.querySelector("#jCrew").innerHTML=CR.crew.filter(c=>c.active||sel.has(c.id)).map(c=>{const bz=crewBusy(c.id,a,b,j.id),on=sel.has(c.id),as=CR.asg.find(x=>x.job_id===j.id&&x.crew_id===c.id);
       return `<button type="button" class="cp${on?" on":""}${bz.length?" bz":""}" data-pc="${c.id}" aria-pressed="${on}"><i style="background:${esc(c.color)}"></i><span><b>${esc(c.name)}</b><small>${bz.length?"ติดคิว: "+esc(bz[0].title):esc(c.position||"ว่าง")}${as?" · "+ASG[as.status][0]:""}</small></span></button>`;}).join("")||`<p class="note">ยังไม่มีรายชื่อทีมงาน</p>`;};
-    draw();["#jD","#jE","#jS","#jW"].forEach(id=>el.querySelector(id).addEventListener("change",()=>{if(id==="#jD"&&el.querySelector("#jE").value<el.querySelector("#jD").value)el.querySelector("#jE").value=el.querySelector("#jD").value;draw();}));
+    const gsel=new Map(Object.entries(j.items||pre.items||{}).map(([a,b])=>[a,+b||1]));
+    const gdraw=gearPicker(el.querySelector("#jGear"),gsel,{span,skip:j.id});
+    draw();["#jD","#jE","#jS","#jW"].forEach(id=>el.querySelector(id).addEventListener("change",()=>{if(id==="#jD"&&el.querySelector("#jE").value<el.querySelector("#jD").value)el.querySelector("#jE").value=el.querySelector("#jD").value;draw();gdraw();}));
     el.querySelector("#jCrew").addEventListener("click",e=>{const b=e.target.closest("[data-pc]");if(!b)return;const k=b.dataset.pc;sel.has(k)?sel.delete(k):sel.add(k);draw();});
     el.querySelector('[data-v="0"]').onclick=()=>close();
     el.querySelector('[data-v="1"]').onclick=async e=>{
       const v=id=>el.querySelector(id).value.trim();if(!v("#jT")){toast("ใส่ชื่องาน");el.querySelector("#jT").focus();return;}
       const d=v("#jD");if(!d){toast("ใส่วันที่");return;}
-      const row={id:j.id,title:v("#jT"),client:v("#jC"),place:v("#jP"),day:d,day_end:v("#jE")>d?v("#jE"):null,start_time:v("#jS")||"08:00",end_time:v("#jW")||"18:00",note:v("#jN"),status:st,source:j.source||"internal",hire_id:j.hire_id||null,updated_at:new Date().toISOString()};
+      const row={id:j.id,title:v("#jT"),client:v("#jC"),place:v("#jP"),day:d,day_end:v("#jE")>d?v("#jE"):null,start_time:v("#jS")||"08:00",end_time:v("#jW")||"18:00",note:v("#jN"),status:st,source:j.source||"internal",hire_id:j.hire_id||null,items:Object.fromEntries([...gsel].filter(([id])=>S.items.some(i=>i.id===id))),updated_at:new Date().toISOString()};
       e.target.disabled=true;
-      const r1=await sb.from("crew_jobs").upsert(row);if(r1.error){toast("บันทึกไม่สำเร็จ");e.target.disabled=false;return;}
+      let r1=await sb.from("crew_jobs").upsert(row);if(r1.error&&/items/.test(r1.error.message||"")){delete row.items;r1=await sb.from("crew_jobs").upsert(row);}if(r1.error){toast("บันทึกไม่สำเร็จ");e.target.disabled=false;return;}
       const had=cjTeam(j.id).map(a=>a.crew_id),add=[...sel].filter(x=>!had.includes(x)),rm=had.filter(x=>!sel.has(x));
       if(add.length){const r=await sb.from("crew_assign").insert(add.map(cid=>({job_id:j.id,crew_id:cid,status:"pending"})));if(r.error)toast("มอบหมายทีมไม่สำเร็จ");}
       if(rm.length){await sb.from("crew_assign").delete().eq("job_id",j.id).in("crew_id",rm);}
@@ -1537,6 +1541,7 @@ function cjDetail(j){
   if(!j)return;const t=cjTeam(j.id);const[a,b]=cjSpan(j);
   sheet({html:`<h3>${esc(j.title)}</h3>
     <div class="kv"><div><span>วันเวลา</span><b>${tSpan(a,b)}</b></div>${j.client?`<div><span>ลูกค้า</span><b>${esc(j.client)}</b></div>`:""}${j.place?`<div><span>สถานที่</span><b>${esc(j.place)}</b></div>`:""}<div><span>สถานะ</span><b>${j.status==="tentative"?"เผื่อไว้":j.status==="cancelled"?"ยกเลิก":"ยืนยันแล้ว"}${j.source==="hire"?" · จากคำขอจ้าง":""}</b></div>${j.note?`<div><span>โน้ต</span><b>${esc(j.note)}</b></div>`:""}</div>
+    ${Object.keys(j.items||{}).length?`<div class="gh"><span>อุปกรณ์ ${Object.keys(j.items).length} รายการ</span></div><div class="ilist">${Object.entries(j.items).map(([id,n])=>{const it=S.items.find(i=>i.id===id);return it?`<div><span>${esc(it.name)}${+n>1?" ×"+n:""}</span><code>${esc(it.code)}</code></div>`:"";}).join("")}</div><button class="btn soft wide" data-a="ck" style="margin-top:8px">สร้างเช็กลิสต์ออกกองจากงานนี้</button>`:""}
     <div class="gh">ทีมงาน ${t.length} คน</div>
     <div class="agenda">${t.map(x=>{const c=crewById(x.crew_id);if(!c)return "";const s=ASG[x.status];return `<div class="ag static"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}</b><small>${esc(c.position||"")}${x.reason?" · "+esc(x.reason):""}</small></span><span class="pill ${s[1]}">${s[0]}</span><button class="btn soft sm" data-send="${c.id}">ส่ง</button></div>`;}).join("")||`<div class="ag static"><span class="t"><small>ยังไม่ได้มอบหมายใคร</small></span></div>`}</div>
     <p class="note">กด "ส่ง" เพื่อคัดลอกข้อความพร้อมลิงก์ส่วนตัว แล้ววางใน LINE ของคนนั้น</p>
@@ -1544,6 +1549,7 @@ function cjDetail(j){
   bind:(el,close)=>{
     el.querySelectorAll("[data-send]").forEach(b=>b.onclick=()=>copyText(crewMsg(crewById(b.dataset.send),j)));
     el.querySelector('[data-a="edit"]').onclick=()=>{close();cjEdit(j);};
+    const ck=el.querySelector('[data-a="ck"]');if(ck)ck.onclick=()=>{close();jobFromCrew(j);};
     el.querySelector('[data-a="cancel"]').onclick=async()=>{close();
       if(j.status==="cancelled"){if(!await confirmSheet("ลบงาน "+j.title+"?","","ลบงาน",true))return;await sb.from("crew_jobs").delete().eq("id",j.id);}
       else{if(!await confirmSheet("ยกเลิกงาน "+j.title+"?","ทีมงานจะเห็นว่างานนี้ยกเลิก และคิวจะว่างทันที","ยกเลิกงาน",true))return;await sb.from("crew_jobs").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",j.id);}
@@ -1555,6 +1561,7 @@ function hireDetail(h){
   sheet({wide:true,html:`<h3>คำขอจ้างจาก ${esc(h.name)}</h3>
     <div class="kv"><div><span>เบอร์</span><b>${esc(h.phone)}</b></div>${contactKv(h.contact)}${h.org?`<div><span>บริษัท</span><b>${esc(h.org)}</b></div>`:""}${h.title?`<div><span>งาน</span><b>${esc(h.title)}</b></div>`:""}<div><span>วันเวลา</span><b>${tSpan(a,b)}</b></div>${h.place?`<div><span>สถานที่</span><b>${esc(h.place)}</b></div>`:""}${h.note?`<div><span>รายละเอียด</span><b>${esc(h.note)}</b></div>`:""}</div>
     <div class="gh">ทีมงานที่ขอ (เลือกปรับได้)</div><div class="cpick" id="hCrew"></div>
+    ${Object.keys(h.items||{}).length?`<div class="gh"><span>อุปกรณ์ที่ขอ</span>${(h.kits||[]).length?`<span>ชุด: ${esc((h.kits||[]).map(id=>((CR.kits||[]).find(k=>k.id===id)||{}).name).filter(Boolean).join(", "))}</span>`:""}</div><div class="ilist">${Object.entries(h.items).map(([id,n])=>{const it=S.items.find(i=>i.id===id);const c=it?conflicts(id,a,b):[];return it?`<div><span>${esc(it.name)}${+n>1?" ×"+n:""}</span>${c.length?`<small style="color:var(--orange)">${esc(c[0])}</small>`:`<code>${esc(it.code)}</code>`}</div>`:"";}).join("")}</div>`:""}
     <div class="gh">ข้อความถึงลูกค้า</div>
     <div class="qreply">${["รับงานครับ เดี๋ยวติดต่อกลับเรื่องรายละเอียด","ทีมติดคิวช่วงนี้ ขอเสนอวันอื่น","ขอรายละเอียดงานเพิ่มเติม"].map(q=>`<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
     <textarea id="hReply" style="min-height:70px" placeholder="ลูกค้าเห็นข้อความนี้ในหน้าจ้างงาน"></textarea>
@@ -1566,12 +1573,12 @@ function hireDetail(h){
     el.querySelectorAll("[data-a]").forEach(btn=>btn.onclick=async()=>{
       const ok=btn.dataset.a==="ok",reply=ta.value.trim().slice(0,500);
       if(!ok&&!reply){toast("ใส่เหตุผลให้ลูกค้ารู้");ta.focus();return;}
-      if(ok&&!sel.size){toast("เลือกทีมงานอย่างน้อย 1 คน");return;}
+      if(ok&&!sel.size&&!Object.keys(h.items||{}).length){toast("เลือกทีมงานอย่างน้อย 1 คน");return;}
       btn.disabled=true;
       if(ok){const jid=uid();
-        const r=await sb.from("crew_jobs").insert({id:jid,title:h.title||("งานจ้าง "+h.name),client:h.name+(h.org?" · "+h.org:"")+" · "+h.phone,place:h.place||"",day:h.day,day_end:h.day_end>h.day?h.day_end:null,start_time:h.start_time,end_time:h.end_time,note:h.note||"",status:"confirmed",source:"hire",hire_id:h.id});
+        const r=await sb.from("crew_jobs").insert({id:jid,title:h.title||("งานจ้าง "+h.name),client:h.name+(h.org?" · "+h.org:"")+" · "+h.phone,place:h.place||"",day:h.day,day_end:h.day_end>h.day?h.day_end:null,start_time:h.start_time,end_time:h.end_time,note:h.note||"",status:"confirmed",source:"hire",hire_id:h.id,items:h.items||{}});
         if(r.error){toast("ลงคิวไม่สำเร็จ");btn.disabled=false;return;}
-        await sb.from("crew_assign").insert([...sel].map(cid=>({job_id:jid,crew_id:cid,status:"pending"})));}
+        if(sel.size)await sb.from("crew_assign").insert([...sel].map(cid=>({job_id:jid,crew_id:cid,status:"pending"})));}
       const{error}=await sb.from("hire_requests").update({status:ok?"approved":"rejected",reply,updated_at:new Date().toISOString()}).eq("id",h.id);
       if(error){toast("ตอบคำขอไม่สำเร็จ");btn.disabled=false;return;}
       close();await loadCrew();toast(ok?"รับงานแล้ว ส่งลิงก์ให้ทีมกดรับงาน":"แจ้งลูกค้าแล้ว");
@@ -1593,6 +1600,70 @@ $("#cwPrev").onclick=()=>{cwStart=addD(cwStart,-7);renderCrew();};
 $("#cwNext").onclick=()=>{cwStart=addD(cwStart,7);renderCrew();};
 $("#cwToday").onclick=()=>{cwStart=dstr(new Date());renderCrew();};
 $("#copyHire").onclick=()=>copyText($("#hireLink").value);
+
+
+/* ---------- ชุดอุปกรณ์ (Set) + อุปกรณ์ในงานทีม ---------- */
+function itemsTxt(m){return Object.keys(m||{}).filter(id=>S.items.some(i=>i.id===id)).map(id=>itemName(id)+((+m[id]>1)?" ×"+m[id]:"")).join(", ");}
+function crewGearConflicts(itemId,a,b,skip){const out=[];CR.jobs.forEach(j=>{if(j.id===skip||j.status==="cancelled"||!(j.items||{})[itemId])return;const[x,y]=cjSpan(j);if(a<y&&x<b)out.push(tSpan(x,y)+" · งานทีม "+j.title);});return out;}
+// ตัวเลือกอุปกรณ์ใช้ในหน้าต่างงานทีม / ชุดอุปกรณ์: sel = Map(itemId -> จำนวน)
+function gearPicker(box,sel,opt){
+  opt=opt||{};let q="";
+  const draw=()=>{
+    const sp=opt.span?opt.span():null;
+    const kits=opt.kits!==false?(CR.kits||[]):[];
+    const chosen=[...sel.keys()].filter(id=>S.items.some(i=>i.id===id));
+    const list=S.items.filter(i=>!q||i.name.toLowerCase().includes(q)||String(i.code).toLowerCase().includes(q)).slice(0,q?60:40);
+    const row=(i,on)=>{const n=sel.get(i.id)||1,Q=qtyOf(i.id),c=sp?conflicts(i.id,sp[0],sp[1],null,opt.skip):[];
+      return `<div class="gp-r${on?" on":""}" data-gi="${i.id}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><small>${esc(i.code)}${Q>1?" · มี "+Q:""}${c.length?` · <em>ติด: ${esc(c[0])}</em>`:""}</small></span>${on&&Q>1?`<span class="gp-q"><button type="button" data-gd="${i.id}">−</button><b>${n}</b><button type="button" data-gu="${i.id}">+</button></span>`:""}</div>`;};
+    box.innerHTML=(kits.length?`<div class="gp-kits">${kits.map(k=>`<button type="button" data-gk="${k.id}">+ ${esc(k.name)}</button>`).join("")}</div>`:"")+
+      (chosen.length?`<div class="gp-sel">${chosen.map(id=>row(S.items.find(i=>i.id===id),true)).join("")}</div>`:`<p class="note" style="margin:4px 0 8px">ยังไม่ได้เลือกอุปกรณ์</p>`)+
+      `<div class="search gp-s"><input type="text" placeholder="ค้นหาเพื่อเพิ่มอุปกรณ์" value="${esc(q)}" data-gq></div><div class="gp-list">${list.filter(i=>!sel.has(i.id)).map(i=>row(i,false)).join("")}</div>`;
+    const inp=box.querySelector("[data-gq]");if(opt._focus){inp.focus();inp.setSelectionRange(q.length,q.length);opt._focus=false;}
+  };
+  box.addEventListener("click",e=>{
+    const k=e.target.closest("[data-gk]");if(k){const kit=(CR.kits||[]).find(x=>x.id===k.dataset.gk);Object.entries((kit||{}).items||{}).forEach(([id,n])=>{if(S.items.some(i=>i.id===id))sel.set(id,Math.min(qtyOf(id),Math.max(sel.get(id)||0,+n||1)));});toast("เพิ่ม "+kit.name);draw();return;}
+    const u=e.target.closest("[data-gu]"),d=e.target.closest("[data-gd]");
+    if(u||d){const id=(u||d).dataset[u?"gu":"gd"];sel.set(id,Math.min(qtyOf(id),Math.max(1,(sel.get(id)||1)+(u?1:-1))));draw();return;}
+    const r=e.target.closest("[data-gi]");if(r){const id=r.dataset.gi;sel.has(id)?sel.delete(id):sel.set(id,1);draw();}
+  });
+  box.addEventListener("input",e=>{if(e.target.matches("[data-gq]")){q=e.target.value.trim().toLowerCase();opt._focus=true;draw();}});
+  draw();return draw;
+}
+function renderKits(){
+  const box=$("#kitList");if(!box)return;
+  if(CR.missing){box.innerHTML="";return;}
+  const ks=CR.kits||[];
+  box.innerHTML=ks.length?`<div class="agenda">${ks.map(k=>{const n=Object.keys(k.items||{}).length;return `<button class="ag" data-kit="${k.id}"><i class="stripe" style="background:var(--blue)"></i><span class="t"><b>${esc(k.name)}${k.is_public?"":" · ใช้ภายใน"}</b><small>${n} รายการ · ${esc(itemsTxt(k.items))}</small></span></button>`;}).join("")}</div>`:`<div class="empty"><p>ยังไม่มีชุดอุปกรณ์ เช่น ชุดไฟ 3 ดวง, ชุดกล้อง A</p></div>`;
+}
+function kitEdit(k){
+  if(ROLE!=="admin"){toast("เฉพาะ admin แก้ชุดอุปกรณ์");return;}
+  const isNew=!k;k=k||{id:uid(),name:"",note:"",items:{},is_public:true,sort:(CR.kits||[]).length};
+  const sel=new Map(Object.entries(k.items||{}).map(([a,b])=>[a,+b||1]));
+  sheet({wide:true,html:`<h3>${isNew?"สร้างชุดอุปกรณ์":"แก้ชุดอุปกรณ์"}</h3>
+    <label class="f">ชื่อชุด<input type="text" id="kN" value="${esc(k.name)}" placeholder="เช่น ชุดไฟ Aputure 3 ดวง"></label>
+    <label class="f">คำอธิบาย<input type="text" id="kD" value="${esc(k.note)}" placeholder="ไม่บังคับ เช่น เหมาะกับสัมภาษณ์ในห้อง"></label>
+    <div class="chk"><label><input type="checkbox" id="kP" ${k.is_public?"checked":""}> ให้ลูกค้า/คนยืมเลือกชุดนี้ได้</label></div>
+    <div class="gh">อุปกรณ์ในชุด</div><div class="gp" id="kG"></div>
+    <div class="acts">${isNew?"":`<button class="btn danger" data-v="del">ลบชุด</button>`}<button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">บันทึก</button></div>`,
+  bind:(el,close)=>{
+    gearPicker(el.querySelector("#kG"),sel,{kits:false});
+    el.querySelector('[data-v="0"]').onclick=()=>close();
+    const del=el.querySelector('[data-v="del"]');if(del)del.onclick=async()=>{close();if(!await confirmSheet("ลบชุด "+k.name+"?","อุปกรณ์ในชุดไม่ถูกลบ","ลบชุด",true))return;await sb.from("kits").delete().eq("id",k.id);loadCrew();};
+    el.querySelector('[data-v="1"]').onclick=async()=>{
+      const n=el.querySelector("#kN").value.trim();if(!n){toast("ใส่ชื่อชุด");return;}if(!sel.size){toast("เลือกอุปกรณ์อย่างน้อย 1 ชิ้น");return;}
+      const{error}=await sb.from("kits").upsert({id:k.id,name:n,note:el.querySelector("#kD").value.trim(),is_public:el.querySelector("#kP").checked,items:Object.fromEntries(sel),sort:k.sort||0,updated_at:new Date().toISOString()});
+      if(error){toast(/kits|relation|schema/i.test(error.message||"")?"ต้องอัปเดตฐานข้อมูลก่อน (update-4)":"บันทึกไม่สำเร็จ");return;}
+      close();toast("บันทึกชุดแล้ว");loadCrew();};
+  }});
+}
+function jobFromCrew(j){
+  const ids=Object.keys(j.items||{}).filter(id=>S.items.some(i=>i.id===id));
+  if(!ids.length){toast("งานนี้ยังไม่มีอุปกรณ์");return;}
+  const nj={id:uid(),name:j.title,created:Date.now(),itemIds:ids,day:j.day,dayEnd:j.day_end||"",callT:j.start_time,wrapT:j.end_time,meta:{place:j.place||"",owner:j.client||""},out:{},in:{}};
+  S.jobs.unshift(nj);S.activeJob=nj.id;save();setTab("list");toast("สร้างเช็กลิสต์ "+j.title+" แล้ว");
+}
+$("#kitAdd").onclick=()=>kitEdit(null);
+$("#kitList").addEventListener("click",e=>{const b=e.target.closest("[data-kit]");if(b)kitEdit((CR.kits||[]).find(k=>k.id===b.dataset.kit));});
 
 setTab("scan");
 })();

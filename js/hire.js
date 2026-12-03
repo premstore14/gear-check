@@ -22,6 +22,31 @@ let CAT={crew:[],busy:[],org:"",contacts:[],contactNote:"",phone:""},sel=new Set
 const t0=dstr(new Date());$("#bFrom").value=t0;$("#bTo").value=t0;$("#bFrom").min=t0;$("#bTo").min=t0;
 const prof=ls.get(PK,{});["Name","Phone","OrgIn","Line","Email"].forEach(k=>{if(prof[k])$("#b"+k).value=prof[k];});if(prof.pref)pref=prof.pref;
 const byId=id=>CAT.crew.find(c=>c.id===id);
+// อุปกรณ์ (จากแคตตาล็อกเดียวกับหน้าขอยืม)
+let GC={items:[],kits:[],busy:[]},gsel=new Map(),gcat="";
+const gItem=id=>GC.items.find(i=>i.id===id);
+const gQty=id=>Math.max(1,+((gItem(id)||{}).qty)||1);
+const gFree=(id,a,b)=>Math.max(0,gQty(id)-GC.busy.filter(x=>x.i===id&&a<x.b&&x.a<b).reduce((s,x)=>s+(x.n||1),0));
+const gN=()=>[...gsel.values()].reduce((a,b)=>a+b,0);
+const kitNeed=(k,id)=>Math.min(gQty(id),Math.max(1,+k.items[id]||1));
+const kitIds=k=>Object.keys(k.items||{}).filter(gItem);
+const kitOn=k=>{const ids=kitIds(k);return ids.length&&ids.every(id=>(gsel.get(id)||0)>=kitNeed(k,id));};
+function renderGear(F,T,ok){
+  const kits=(GC.kits||[]).filter(k=>kitIds(k).length);
+  $("#gKits").innerHTML=kits.length?`<p class="klabel">ชุดอุปกรณ์ · กดเพื่อเลือกทั้งชุด</p><div class="kits">${kits.map(k=>{const ids=kitIds(k),on=kitOn(k),busy=ok&&ids.some(id=>gFree(id,F,T)<kitNeed(k,id));
+    return `<div role="button" tabindex="0" class="kit${on?" on":""}${busy?" busy":""}" data-kit="${esc(k.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><span class="kh"><i>SET</i><b>${esc(k.name)}</b></span>${k.note?`<small>${esc(k.note)}</small>`:""}<small>${ids.map(id=>esc(gItem(id).name)+(kitNeed(k,id)>1?" ×"+kitNeed(k,id):"")).join(" · ")}</small><span class="st">${busy?"บางชิ้นไม่ว่างช่วงนี้":"ว่างทั้งชุด"}</span></div>`;}).join("")}</div>`:"";
+  if(!GC.items.length){$("#gCats").innerHTML="";$("#gItems").innerHTML=`<p class="none">ไม่มีอุปกรณ์ให้เลือก</p>`;}
+  else{
+    const cn={};GC.items.forEach(i=>{const c=i.cat||"อื่น ๆ";cn[c]=(cn[c]||0)+1;});const cs=Object.keys(cn).sort((a,b)=>a.localeCompare(b,"th"));if(gcat&&!cn[gcat])gcat="";
+    $("#gCats").innerHTML=cs.length>1?`<button type="button" data-gc="" aria-pressed="${!gcat}">ทั้งหมด<span>${GC.items.length}</span></button>`+cs.map(c=>`<button type="button" data-gc="${esc(c)}" aria-pressed="${gcat===c}">${esc(c)}<span>${cn[c]}</span></button>`).join(""):"";
+    const q=v("#gSearch").toLowerCase();
+    const list=GC.items.filter(i=>(!gcat||(i.cat||"อื่น ๆ")===gcat)&&(!q||i.name.toLowerCase().includes(q)||String(i.code).toLowerCase().includes(q)||String(i.cat).toLowerCase().includes(q)));
+    $("#gItems").innerHTML=list.length?`<div class="tiles">${list.map(i=>{const Q=gQty(i.id),fr=ok?gFree(i.id,F,T):Q,on=gsel.has(i.id),n=gsel.get(i.id)||1,short=ok&&fr<(on?n:1);
+      return `<div role="button" tabindex="0" class="tile${on?" on":""}${short?" busy":""}" data-gi="${esc(i.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><b>${esc(i.name)}</b><span class="cat">${esc(i.cat||"อื่น ๆ")} · <code>${esc(i.code)}</code></span>${on&&Q>1?`<span class="step-q"><button type="button" data-gd="${esc(i.id)}" ${n<=1?"disabled":""}>−</button><b>${n}</b><button type="button" data-gu="${esc(i.id)}" ${n>=Q?"disabled":""}>+</button></span>`:""}<span class="st">${short?(fr>0?"ว่างแค่ "+fr+" ชิ้น":"ไม่ว่าง"):(Q>1?"ว่าง "+fr+"/"+Q+" ชิ้น":"ว่าง")}</span></div>`;}).join("")}</div>`:`<div class="empty"><p>ไม่พบอุปกรณ์ที่ค้นหา</p></div>`;
+  }
+  $("#gCount").textContent=gsel.size?"เลือก "+gN()+" ชิ้น":"";
+  $("#st4").classList.toggle("ok",gsel.size>0);
+}
 const busyOf=(id,a,b)=>CAT.busy.find(x=>x.c===id&&a<x.b&&x.a<b);
 function rng(){const a=tsOf($("#bFrom").value,$("#bFromT").value);let b=tsOf($("#bTo").value,$("#bToT").value);return[a,b];}
 const v=id=>$(id).value.trim();
@@ -46,13 +71,16 @@ function render(){
         return `<div role="button" tabindex="0" class="pc${on?" on":""}${b?" busy":""}" data-pi="${esc(c.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><span class="top"><span class="avt" style="--c:${esc(c.color||"#007AFF")}">${esc(ini(c.name))}</span><span class="nm"><b>${esc(c.name)}</b><small>${esc(c.pos||"ทีมงาน")}</small></span></span><span class="strip">${strip}</span><span class="st">${b?"ติดคิว "+tSpan(b.a,b.b):ok?"ว่างช่วงที่เลือก":"เลือกวันเวลาก่อน"}</span></div>`;}).join("")}</div>`:`<div class="empty"><p>ไม่พบทีมงานที่ค้นหา</p></div>`;
     }
   }
+  renderGear(F,T,ok);
   $("#bCount").textContent=sel.size?"เลือกแล้ว "+sel.size+" คน":"";
   $("#sWho").textContent=v("#bName")?(v("#bName")+(v("#bPhone")?" · "+v("#bPhone"):"")):"–";
   $("#sWhen").textContent=ok?tSpan(F,T):"–";
   const ids=[...sel].filter(byId),busyN=ok?ids.filter(id=>busyOf(id,F,T)).length:0;
-  $("#sSel").innerHTML=ids.length?ids.map(id=>{const c=byId(id),b=ok&&busyOf(id,F,T);return `<div class="si${b?" busy":""}"><span>${esc(c.name)} · ${esc(c.pos||"ทีมงาน")}${b?" · ติดคิว":""}</span><button type="button" data-rm="${esc(id)}" aria-label="เอาออก">×</button></div>`;}).join(""):`<p class="none">ยังไม่ได้เลือกทีมงาน</p>`;
-  $("#sWarn").hidden=!busyN;$("#sWarn").textContent=busyN?busyN+" คนติดคิวช่วงนี้ ส่งได้ เราจะเสนอคนหรือวันอื่นให้":"";
-  $("#mCnt").textContent=sel.size?"เลือก "+sel.size+" คน":"ยังไม่ได้เลือกทีมงาน";$("#mWhen").textContent=ok?tSpan(F,T):"";
+  const gids=[...gsel.keys()].filter(gItem),gshort=ok?gids.filter(id=>gFree(id,F,T)<gsel.get(id)).length:0;
+  $("#sSel").innerHTML=(ids.length||gids.length)?ids.map(id=>{const c=byId(id),b=ok&&busyOf(id,F,T);return `<div class="si${b?" busy":""}"><span>${esc(c.name)} · ${esc(c.pos||"ทีมงาน")}${b?" · ติดคิว":""}</span><button type="button" data-rm="${esc(id)}" aria-label="เอาออก">×</button></div>`;}).join("")+gids.map(id=>{const i=gItem(id),n=gsel.get(id),b=ok&&gFree(id,F,T)<n;return `<div class="si${b?" busy":""}"><span>${esc(i.name)}${n>1?" ×"+n:""}${b?" · ไม่พอ":""}</span><button type="button" data-grm="${esc(id)}" aria-label="เอาออก">×</button></div>`;}).join(""):`<p class="none">ยังไม่ได้เลือกทีมงานหรืออุปกรณ์</p>`;
+  const w=[busyN?busyN+" คนติดคิว":"",gshort?gshort+" รายการอุปกรณ์ไม่พอ":""].filter(Boolean).join(" · ");
+  $("#sWarn").hidden=!w;$("#sWarn").textContent=w?w+" ช่วงนี้ ส่งได้ เราจะเสนอทางเลือกอื่นให้":"";
+  $("#mCnt").textContent=(sel.size||gsel.size)?[sel.size?sel.size+" คน":"",gsel.size?"อุปกรณ์ "+gN()+" ชิ้น":""].filter(Boolean).join(" · "):"ยังไม่ได้เลือก";$("#mWhen").textContent=ok?tSpan(F,T):"";
   const Fd=v("#bFrom"),Td=v("#bTo"),ft=v("#bFromT"),tt=v("#bToT");
   document.querySelectorAll("#bPre button").forEach(b=>{const p=b.dataset.p,on=p==="half"?(Fd===Td&&ft==="08:00"&&tt==="13:00"):(Td===addD(Fd,+p-1)&&ft==="08:00"&&tt==="18:00");b.setAttribute("aria-pressed",on);});
 }
@@ -90,16 +118,28 @@ async function load(){
   [...sel].forEach(id=>{if(!byId(id))sel.delete(id);});
   loaded=true;renderOwner();render();
 }
+async function loadGear(){
+  if(!sb)return;const{data,error}=await sb.rpc("public_catalog");if(error||!data)return;
+  GC={items:data.items||[],kits:data.kits||[],busy:(data.busy||[]).map(b=>({i:b.i,n:Math.max(1,+b.n||1),a:tsOf(b.f,b.ft||"00:00"),b:tsOf(b.t,b.tt||"23:59")}))};
+  [...gsel.keys()].forEach(id=>{if(!gItem(id))gsel.delete(id);});render();
+}
 async function loadMine(){
   const toks=ls.get(TK,[]);if(!sb||!toks.length)return;
   const{data,error}=await sb.rpc("hire_status",{p_tokens:toks});if(error||!data)return;
   $("#bMine").innerHTML=data.length?`<div class="agenda">${data.map(x=>{const s=ST[x.status]||["",""];
-    return `<div class="ag static"><i class="stripe" style="background:${x.status==="rejected"?"var(--red)":x.status==="approved"?"var(--green)":"var(--orange)"}"></i><span class="t"><b>${esc(x.title||"งานจ้าง")} · ${tSpan(tsOf(x.from,x.ft),tsOf(x.to,x.tt))}</b><small>${esc((x.crew||[]).join(", "))}</small>${x.reply?`<span class="reply"><em>ข้อความจากทีม</em>${esc(x.reply)}</span>`:""}</span><span class="pill ${s[1]}">${s[0]}</span></div>`;}).join("")}</div>`:`<p class="none">ยังไม่มีคำขอจากเครื่องนี้</p>`;
+    return `<div class="ag static"><i class="stripe" style="background:${x.status==="rejected"?"var(--red)":x.status==="approved"?"var(--green)":"var(--orange)"}"></i><span class="t"><b>${esc(x.title||"งานจ้าง")} · ${tSpan(tsOf(x.from,x.ft),tsOf(x.to,x.tt))}</b><small>${esc([(x.crew||[]).join(", "),(x.items||[]).join(", ")].filter(Boolean).join(" · "))}</small>${x.reply?`<span class="reply"><em>ข้อความจากทีม</em>${esc(x.reply)}</span>`:""}</span><span class="pill ${s[1]}">${s[0]}</span></div>`;}).join("")}</div>`:`<p class="none">ยังไม่มีคำขอจากเครื่องนี้</p>`;
 }
 function tog(id){sel.has(id)?sel.delete(id):sel.add(id);render();}
 $("#bCrew").addEventListener("click",e=>{const b=e.target.closest("[data-pi]");if(b)tog(b.dataset.pi);});
 $("#bCrew").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-pi]")){e.preventDefault();tog(e.target.dataset.pi);}});
-$("#sSel").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;sel.delete(b.dataset.rm);render();});
+$("#sSel").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b){sel.delete(b.dataset.rm);render();return;}const g=e.target.closest("[data-grm]");if(g){gsel.delete(g.dataset.grm);render();}});
+$("#gKits").addEventListener("click",e=>{const b=e.target.closest("[data-kit]");if(!b)return;const k=GC.kits.find(x=>x.id===b.dataset.kit);if(!k)return;const ids=kitIds(k);
+  if(kitOn(k))ids.forEach(id=>gsel.delete(id));else ids.forEach(id=>gsel.set(id,Math.max(gsel.get(id)||0,kitNeed(k,id))));render();});
+$("#gItems").addEventListener("click",e=>{const u=e.target.closest("[data-gu]"),d=e.target.closest("[data-gd]");
+  if(u||d){const id=(u||d).dataset[u?"gu":"gd"];gsel.set(id,Math.min(gQty(id),Math.max(1,(gsel.get(id)||1)+(u?1:-1))));render();return;}
+  const t=e.target.closest("[data-gi]");if(t){const id=t.dataset.gi;gsel.has(id)?gsel.delete(id):gsel.set(id,1);render();}});
+$("#gCats").addEventListener("click",e=>{const b=e.target.closest("[data-gc]");if(!b)return;gcat=b.dataset.gc;render();});
+$("#gSearch").addEventListener("input",render);
 $("#bCats").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;posF=b.dataset.c;render();});
 $("#bPref").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;pref=b.dataset.v;render();});
 $("#bPre").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;const p=b.dataset.p,F=v("#bFrom")||t0;
@@ -107,7 +147,7 @@ $("#bPre").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(
 ["#bName","#bPhone","#bOrgIn","#bLine","#bEmail","#bSearch","#bFrom","#bTo","#bFromT","#bToT","#bAvail","#bTitle","#bPlace"].forEach(id=>$(id).addEventListener("input",e=>{
   if(id==="#bFrom"&&$("#bTo").value<$("#bFrom").value)$("#bTo").value=$("#bFrom").value;e.target.classList.remove("err");render();}));
 $("#bAvail").addEventListener("change",render);
-$("#bRefresh").onclick=()=>{load();loadMine();toast("อัปเดตแล้ว");};
+$("#bRefresh").onclick=()=>{load();loadGear();loadMine();toast("อัปเดตแล้ว");};
 let sending=false;
 async function send(){
   if(sending)return;
@@ -119,18 +159,18 @@ async function send(){
   if(pref==="email"&&!v("#bEmail"))return need("#bEmail","ใส่อีเมล หรือเลือกช่องทางอื่น");
   if(v("#bEmail")&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("#bEmail")))return need("#bEmail","รูปแบบอีเมลไม่ถูกต้อง");
   if(!(tsOf(T,TT)>tsOf(F,FT))){toast("เวลาจบต้องหลังเวลาเริ่ม");$("#st2").scrollIntoView({behavior:"smooth",block:"center"});return;}
-  if(!sel.size){toast("เลือกทีมงานอย่างน้อย 1 คน");$("#st3").scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(!sel.size&&!gsel.size){toast("เลือกทีมงานหรืออุปกรณ์อย่างน้อย 1 รายการ");$("#st3").scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(!sb){toast("หน้านี้ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์");return;}
   sending=true;const btns=[$("#bSend"),$("#mSend")];btns.forEach(b=>{b.disabled=true;b.dataset.t=b.textContent;b.textContent="กำลังส่ง…";});
-  const r=await sb.rpc("submit_hire",{p_name:v("#bName"),p_phone:v("#bPhone"),p_org:v("#bOrgIn"),p_title:v("#bTitle"),p_place:v("#bPlace"),p_note:v("#bNote"),p_from:F,p_to:T,p_from_time:FT,p_to_time:TT,p_crew:[...sel],p_contact:{line:v("#bLine"),email:v("#bEmail"),pref}});
+  const r=await sb.rpc("submit_hire",{p_name:v("#bName"),p_phone:v("#bPhone"),p_org:v("#bOrgIn"),p_title:v("#bTitle"),p_place:v("#bPlace"),p_note:v("#bNote"),p_from:F,p_to:T,p_from_time:FT,p_to_time:TT,p_crew:[...sel],p_contact:{line:v("#bLine"),email:v("#bEmail"),pref},p_items:Object.fromEntries(gsel),p_kits:(GC.kits||[]).filter(kitOn).map(k=>k.id)});
   sending=false;btns.forEach(b=>{b.disabled=false;b.textContent=b.dataset.t;});
   if(r.error){toast(r.error.message||"ส่งคำขอไม่สำเร็จ ลองใหม่");return;}
   ls.set(TK,[r.data,...ls.get(TK,[])].slice(0,50));ls.set(PK,{Name:v("#bName"),Phone:v("#bPhone"),OrgIn:v("#bOrgIn"),Line:v("#bLine"),Email:v("#bEmail"),pref});
-  sel.clear();$("#bNote").value="";render();await loadMine();
+  sel.clear();gsel.clear();$("#bNote").value="";render();await loadMine();
   toast("ส่งคำขอแล้ว รอทีมติดต่อกลับ");$("#bMine").scrollIntoView({behavior:"smooth",block:"center"});
 }
 $("#bSend").onclick=send;$("#mSend").onclick=send;
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadMine();});
 setInterval(()=>{if(!document.hidden)loadMine();},30000);
-render();load();loadMine();
+render();load();loadGear();loadMine();
 })();

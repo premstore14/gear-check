@@ -33,6 +33,7 @@ function card(j){
       <h3>${esc(j.title)}</h3>
       <div class="meta"><span>${IC.clock}${tSpan(a,e)} · ${durTxt(e-a)}</span>${j.place?`<span>${IC.pin}<a href="https://www.google.com/maps/search/${encodeURIComponent(j.place)}" target="_blank" rel="noopener">${esc(j.place)}</a></span>`:""}${j.client?`<span>${IC.user}${esc(j.client)}</span>`:""}</div>
       ${j.note?`<div class="note">${esc(j.note)}</div>`:""}
+      ${(j.gear||[]).length?`<div class="gear"><b>อุปกรณ์ที่ใช้</b>${j.gear.map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
       ${(j.team||[]).length?`<div class="team">${j.team.map(t=>`<span class="${esc(t.status)}">${esc(t.name)}${t.pos?" · "+esc(t.pos):""}</span>`).join("")}</div>`:""}
       ${j.reason&&j.status==="declined"?`<div class="note">เหตุผลของคุณ: ${esc(j.reason)}</div>`:""}
       ${canAct&&j.status==="pending"?`<div class="acts2"><button class="btn danger" data-no="${esc(j.id)}">ปฏิเสธ</button><button class="btn" data-ok="${esc(j.id)}">รับงาน</button></div>`:""}
