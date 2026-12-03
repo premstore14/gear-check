@@ -12,38 +12,80 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/borrow.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
 </head>
 <body class="pub">
-<div class="wrap">
-  <h1 class="lt">ขอยืมอุปกรณ์</h1>
-  <p class="gf" id="bOrg" style="margin-top:-8px"></p>
+<div class="bw">
+  <header class="bhero">
+    <span class="blogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8"/></svg></span>
+    <div><h1>ขอยืมอุปกรณ์</h1><p id="bOrg">กรอก 3 ขั้นตอน แล้วส่งคำขอ ไม่ต้องสมัครสมาชิก</p></div>
+  </header>
 
-  <div class="gh">ข้อมูลผู้ยืม</div>
-  <div class="form">
-    <input type="text" id="bName" placeholder="ชื่อ–นามสกุล" aria-label="ชื่อผู้ยืม" autocomplete="name">
-    <input type="text" id="bPhone" placeholder="เบอร์โทร" aria-label="เบอร์โทร" inputmode="tel" autocomplete="tel">
-    <input type="text" id="bOrgIn" placeholder="สังกัด / โปรเจกต์" aria-label="สังกัดหรือโปรเจกต์">
+  <div class="bgrid">
+    <main class="bmain">
+      <section class="step" id="st1">
+        <h2><i>1</i>ผู้ยืม</h2>
+        <div class="fields">
+          <label class="fld"><span>ชื่อ–นามสกุล <em>*</em></span><input type="text" id="bName" placeholder="เช่น สมชาย ใจดี" autocomplete="name"></label>
+          <label class="fld"><span>เบอร์โทร <em>*</em></span><input type="tel" id="bPhone" placeholder="08x-xxx-xxxx" inputmode="tel" autocomplete="tel"></label>
+          <label class="fld wide"><span>สังกัด / โปรเจกต์</span><input type="text" id="bOrgIn" placeholder="ไม่บังคับ"></label>
+        </div>
+      </section>
+
+      <section class="step" id="st2">
+        <h2><i>2</i>ช่วงเวลา</h2>
+        <div class="presets" id="bPre" role="group" aria-label="ระยะเวลาด่วน">
+          <button type="button" data-p="half">ครึ่งวัน</button>
+          <button type="button" data-p="1">1 วัน</button>
+          <button type="button" data-p="2">2 วัน</button>
+          <button type="button" data-p="3">3 วัน</button>
+          <button type="button" data-p="7">1 สัปดาห์</button>
+        </div>
+        <div class="when">
+          <div class="wbox"><small>รับของ</small><input type="date" id="bFrom" aria-label="วันรับของ"><input type="time" id="bFromT" value="09:00" step="900" aria-label="เวลารับของ"></div>
+          <span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          <div class="wbox"><small>คืนของ</small><input type="date" id="bTo" aria-label="วันคืนของ"><input type="time" id="bToT" value="18:00" step="900" aria-label="เวลาคืนของ"></div>
+        </div>
+        <div class="dur" id="bDur"><span>ระยะเวลายืม</span><span></span></div>
+      </section>
+
+      <section class="step" id="st3">
+        <h2><i>3</i>เลือกอุปกรณ์ <span class="cnt" id="bCount"></span></h2>
+        <div class="tools">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="bSearch" placeholder="ค้นหาชื่อหรือรหัส" aria-label="ค้นหาอุปกรณ์"></div>
+          <label class="avail"><input type="checkbox" id="bAvail"> เฉพาะที่ว่าง</label>
+        </div>
+        <div class="cats" id="bCats" role="group" aria-label="หมวด"></div>
+        <div id="bItems"><div class="empty"><p>กำลังโหลดรายการอุปกรณ์…</p></div></div>
+      </section>
+
+      <section class="step">
+        <h2><i>4</i>หมายเหตุ <small>ไม่บังคับ</small></h2>
+        <textarea id="bNote" placeholder="ใช้ทำอะไร สถานที่ถ่าย หรือรายละเอียดอื่น" aria-label="หมายเหตุ"></textarea>
+      </section>
+    </main>
+
+    <aside class="bside">
+      <div class="sum" id="bSum">
+        <h3>สรุปคำขอ</h3>
+        <div class="srow"><span>ผู้ยืม</span><b id="sWho">–</b></div>
+        <div class="srow"><span>ช่วงเวลา</span><b id="sWhen">–</b></div>
+        <div class="sel" id="sSel"><p class="none">ยังไม่ได้เลือกอุปกรณ์</p></div>
+        <p class="warn" id="sWarn" hidden></p>
+        <button class="btn wide" id="bSend">ส่งคำขอยืม</button>
+        <p class="fine">เจ้าของอุปกรณ์จะติดต่อกลับตามเบอร์ที่ให้ไว้</p>
+      </div>
+      <div class="mine">
+        <h3><span>คำขอของฉัน</span><button type="button" id="bRefresh">รีเฟรช</button></h3>
+        <div id="bMine"><p class="none">ยังไม่มีคำขอจากเครื่องนี้</p></div>
+      </div>
+    </aside>
   </div>
-
-  <div class="gh">เวลา</div>
-  <div class="form dt2"><div class="r"><span>รับของ</span><span class="dtv"><input type="date" id="bFrom" aria-label="วันรับของ"><input type="time" id="bFromT" value="09:00" step="900" aria-label="เวลารับของ"></span></div><div class="r"><span>คืนของ</span><span class="dtv"><input type="date" id="bTo" aria-label="วันคืนของ"><input type="time" id="bToT" value="18:00" step="900" aria-label="เวลาคืนของ"></span></div></div>
-  <div class="dur" id="bDur"><span>ระยะเวลายืม</span><span></span></div>
-
-  <div class="gh"><span>เลือกอุปกรณ์</span><span id="bCount"></span></div>
-  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="bSearch" placeholder="ค้นหาอุปกรณ์" aria-label="ค้นหาอุปกรณ์"></div>
-  <div id="bItems"><div class="empty"><p>กำลังโหลดรายการอุปกรณ์…</p></div></div>
-
-  <div class="gh">หมายเหตุ</div>
-  <div class="form"><textarea id="bNote" placeholder="ใช้ทำอะไร สถานที่ หรือรายละเอียดอื่น" aria-label="หมายเหตุ" style="min-height:80px"></textarea></div>
-
-  <button class="btn wide" id="bSend" style="margin-top:20px">ส่งคำขอยืม</button>
-  <p class="gf" style="text-align:center">ไม่ต้องสมัครสมาชิก เจ้าของอุปกรณ์จะติดต่อกลับตามเบอร์ที่ให้ไว้</p>
-
-  <div class="gh"><span>คำขอของฉัน</span><span id="bRefresh" style="color:var(--blue);cursor:pointer">รีเฟรช</span></div>
-  <div id="bMine"><div class="empty"><p>ยังไม่มีคำขอจากเครื่องนี้</p></div></div>
 </div>
+
+<div class="mbar" id="mBar"><div><b id="mCnt">ยังไม่ได้เลือก</b><small id="mWhen"></small></div><button class="btn" id="mSend">ส่งคำขอ</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="js/borrow.js"></script>
 </body>
