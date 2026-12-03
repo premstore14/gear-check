@@ -165,5 +165,3 @@ setInterval(()=>{if(!document.hidden)loadMine();},30000);
 render();loadCatalog();loadMine();
 })();
 
-// คลิกช่องวันที่/เวลาตรงไหนก็เปิดปฏิทินให้เลือก (ยังพิมพ์เองได้)
-document.addEventListener("click",e=>{const t=e.target;if(t&&t.matches&&t.matches("input[type=date],input[type=time]")&&!t.disabled&&typeof t.showPicker==="function"){try{t.showPicker();}catch(_){}}});
