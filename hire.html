@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>จ้างทีมงาน</title>
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/borrow.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+</head>
+<body class="pub">
+<div class="bw">
+  <header class="bhero">
+    <span class="blogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.5c2.4 0 4 1.4 4.5 3.8"/></svg></span>
+    <div class="ht"><h1>จ้างทีมงาน</h1><p id="hOrg">ดูคิวว่างของทีม แล้วส่งคำขอจ้าง ไม่ต้องสมัครสมาชิก</p></div>
+    <button type="button" class="btn soft sm hcontact" id="bGoContact" hidden>ติดต่อเรา</button>
+  </header>
+
+  <div class="bgrid">
+    <main class="bmain">
+      <section class="step" id="st1">
+        <h2><i>1</i>ผู้จ้าง</h2>
+        <div class="fields">
+          <label class="fld"><span>ชื่อ–นามสกุล <em>*</em></span><input type="text" id="bName" placeholder="เช่น สมชาย ใจดี" autocomplete="name"></label>
+          <label class="fld"><span>เบอร์โทร <em>*</em></span><input type="tel" id="bPhone" placeholder="08x-xxx-xxxx" inputmode="tel" autocomplete="tel"></label>
+          <label class="fld"><span>LINE ID</span><input type="text" id="bLine" placeholder="ไม่บังคับ" autocomplete="off"></label>
+          <label class="fld"><span>อีเมล</span><input type="text" id="bEmail" placeholder="ไม่บังคับ" inputmode="email" autocomplete="email"></label>
+          <label class="fld wide"><span>บริษัท / แบรนด์</span><input type="text" id="bOrgIn" placeholder="ไม่บังคับ"></label>
+          <div class="fld wide"><span>สะดวกให้ติดต่อกลับทาง</span><div class="presets pref" id="bPref" role="group" aria-label="ช่องทางติดต่อกลับ"><button type="button" data-v="phone" aria-pressed="true">โทร</button><button type="button" data-v="line" aria-pressed="false">LINE</button><button type="button" data-v="email" aria-pressed="false">อีเมล</button></div></div>
+        </div>
+      </section>
+
+      <section class="step" id="st2">
+        <h2><i>2</i>งานและวันเวลา</h2>
+        <div class="fields" style="margin-bottom:14px">
+          <label class="fld"><span>ประเภทงาน</span><input type="text" id="bTitle" placeholder="เช่น MV, โฆษณา, อีเวนต์" list="titleList"></label>
+          <datalist id="titleList"><option value="MV"><option value="โฆษณา"><option value="อีเวนต์"><option value="ถ่ายสินค้า"><option value="ไลฟ์สด"><option value="สารคดี"></datalist>
+          <label class="fld"><span>สถานที่</span><input type="text" id="bPlace" placeholder="เช่น สตูดิโอ / จังหวัด"></label>
+        </div>
+        <div class="presets" id="bPre" role="group" aria-label="ระยะเวลาด่วน">
+          <button type="button" data-p="half">ครึ่งวัน</button>
+          <button type="button" data-p="1">1 วัน</button>
+          <button type="button" data-p="2">2 วัน</button>
+          <button type="button" data-p="3">3 วัน</button>
+        </div>
+        <div class="when">
+          <div class="wbox"><small>เริ่ม (คอล)</small><input type="date" id="bFrom" aria-label="วันเริ่ม"><input type="time" id="bFromT" value="08:00" step="900" aria-label="เวลาเริ่ม"></div>
+          <span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          <div class="wbox"><small>จบ (เลิก)</small><input type="date" id="bTo" aria-label="วันจบ"><input type="time" id="bToT" value="18:00" step="900" aria-label="เวลาจบ"></div>
+        </div>
+        <div class="dur" id="bDur"><span>ระยะเวลางาน</span><span></span></div>
+      </section>
+
+      <section class="step" id="st3">
+        <h2><i>3</i>เลือกทีมงาน <span class="cnt" id="bCount"></span></h2>
+        <div class="tools">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="bSearch" placeholder="ค้นหาชื่อหรือตำแหน่ง" aria-label="ค้นหาทีมงาน"></div>
+          <label class="avail"><input type="checkbox" id="bAvail"> เฉพาะคนที่ว่าง</label>
+        </div>
+        <div class="cats" id="bCats" role="group" aria-label="ตำแหน่ง"></div>
+        <div id="bCrew"><div class="empty"><p>กำลังโหลดรายชื่อทีมงาน…</p></div></div>
+        <p class="hint2">แถบจุดคือคิว 14 วันข้างหน้า <i class="dt busy"></i> ติดคิว <i class="dt"></i> ว่าง · ไม่แสดงรายละเอียดงานของคนอื่น</p>
+      </section>
+
+      <section class="step">
+        <h2><i>4</i>รายละเอียดงาน <small>ไม่บังคับ</small></h2>
+        <textarea id="bNote" placeholder="เช่น จำนวนวัน งบประมาณ ลักษณะงาน อุปกรณ์ที่ต้องใช้" aria-label="รายละเอียดงาน"></textarea>
+      </section>
+    </main>
+
+    <aside class="bside">
+      <div class="owner" id="bOwner" hidden></div>
+      <div class="sum" id="bSum">
+        <h3>สรุปคำขอ</h3>
+        <div class="srow"><span>ผู้จ้าง</span><b id="sWho">–</b></div>
+        <div class="srow"><span>วันเวลา</span><b id="sWhen">–</b></div>
+        <div class="sel" id="sSel"><p class="none">ยังไม่ได้เลือกทีมงาน</p></div>
+        <p class="warn" id="sWarn" hidden></p>
+        <button class="btn wide" id="bSend">ส่งคำขอจ้าง</button>
+        <p class="fine">เราจะติดต่อกลับเพื่อยืนยันคิวและราคา</p>
+      </div>
+      <div class="mine">
+        <h3><span>คำขอของฉัน</span><button type="button" id="bRefresh">รีเฟรช</button></h3>
+        <div id="bMine"><p class="none">ยังไม่มีคำขอจากเครื่องนี้</p></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="mbar" id="mBar"><div><b id="mCnt">ยังไม่ได้เลือก</b><small id="mWhen"></small></div><button class="btn" id="mSend">ส่งคำขอ</button></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="js/hire.js"></script>
+</body>
+</html>

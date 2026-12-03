@@ -1,0 +1,96 @@
+// Public borrow page: no login. Reads the catalog and submits requests through
+// security-definer RPCs, so this page can never touch the team's data directly.
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M5 12l5 5 9-10"/></svg>';
+const pad2=n=>String(n).padStart(2,"0");
+const dstr=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
+const pd=s=>{const[a,b,c]=String(s).split("-").map(Number);return new Date(a,b-1,c);};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return dstr(d);};
+const fD=s=>s?pd(String(s).slice(0,10)).toLocaleDateString("th-TH",{day:"numeric",month:"short"}):"";
+const tsOf=(d,t)=>{if(!d)return NaN;const[a,b,c]=String(d).slice(0,10).split("-").map(Number);const[h,m]=String(t||"00:00").split(":").map(Number);return new Date(a,b-1,c,h||0,m||0).getTime();};
+const fT=ts=>{const d=new Date(ts);return pad2(d.getHours())+":"+pad2(d.getMinutes());};
+const tSpan=(a,b)=>dstr(new Date(a))===dstr(new Date(b))?fD(dstr(new Date(a)))+" "+fT(a)+"–"+fT(b):fD(dstr(new Date(a)))+" "+fT(a)+" → "+fD(dstr(new Date(b)))+" "+fT(b);
+const durTxt=ms=>{let m=Math.round(Math.abs(ms)/60000);const d=Math.floor(m/1440);m-=d*1440;const h=Math.floor(m/60);m-=h*60;return [d?d+" วัน":"",h?h+" ชม.":"",(!d&&m)?m+" น.":""].filter(Boolean).join(" ")||"0 น.";};
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2600);}
+const sb=(window.supabase&&window.SUPABASE_URL&&!/YOUR-/.test(window.SUPABASE_URL))?window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:false}}):null;
+const TOKEN=new URLSearchParams(location.search).get("t")||"";
+let ME=null,view="pending",openWhy="";
+const IC={clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>'};
+const span=j=>{const a=tsOf(j.from,j.ft);let e=tsOf(j.to,j.tt);if(e<=a)e+=86400000;return[a,e];};
+const live=j=>j.jstatus!=="cancelled"&&j.status!=="declined";
+function lists(){const now=Date.now(),J=(ME&&ME.jobs)||[];
+  return{pending:J.filter(j=>j.status==="pending"&&j.jstatus!=="cancelled"&&span(j)[1]>=now),
+         up:J.filter(j=>live(j)&&j.status==="accepted"&&span(j)[1]>=now),
+         past:J.filter(j=>span(j)[1]<now||j.jstatus==="cancelled"||j.status==="declined").sort((a,b)=>span(b)[0]-span(a)[0]).slice(0,30)};}
+function card(j){
+  const[a,e]=span(j),d=new Date(a),st=j.jstatus==="cancelled"?["งานยกเลิก","cancelled"]:j.status==="pending"?["รอคุณตอบรับ","pending"]:j.status==="accepted"?["รับงานแล้ว","accepted"]:["ปฏิเสธแล้ว","declined"];
+  const past=e<Date.now(),canAct=!past&&j.jstatus!=="cancelled";
+  return `<article class="jc ${j.jstatus==="cancelled"?"cancelled dim":j.status}${past?" dim":""}" id="j-${esc(j.id)}">
+    <div class="dt"><small>${d.toLocaleDateString("th-TH",{month:"short"})}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("th-TH",{weekday:"short"})}</small></div>
+    <div class="bd"><span class="tag ${st[1]}">${st[0]}</span>${j.jstatus==="tentative"?`<span class="tag tent">เผื่อไว้</span>`:""}
+      <h3>${esc(j.title)}</h3>
+      <div class="meta"><span>${IC.clock}${tSpan(a,e)} · ${durTxt(e-a)}</span>${j.place?`<span>${IC.pin}<a href="https://www.google.com/maps/search/${encodeURIComponent(j.place)}" target="_blank" rel="noopener">${esc(j.place)}</a></span>`:""}${j.client?`<span>${IC.user}${esc(j.client)}</span>`:""}</div>
+      ${j.note?`<div class="note">${esc(j.note)}</div>`:""}
+      ${(j.team||[]).length?`<div class="team">${j.team.map(t=>`<span class="${esc(t.status)}">${esc(t.name)}${t.pos?" · "+esc(t.pos):""}</span>`).join("")}</div>`:""}
+      ${j.reason&&j.status==="declined"?`<div class="note">เหตุผลของคุณ: ${esc(j.reason)}</div>`:""}
+      ${canAct&&j.status==="pending"?`<div class="acts2"><button class="btn danger" data-no="${esc(j.id)}">ปฏิเสธ</button><button class="btn" data-ok="${esc(j.id)}">รับงาน</button></div>`:""}
+      ${canAct&&j.status!=="pending"?`<button class="lnk" data-no="${esc(j.id)}">${j.status==="accepted"?"ไปไม่ได้แล้ว? แจ้งหัวหน้า":"เปลี่ยนใจ รับงานนี้"}</button>`:""}
+      ${canAct&&j.status==="accepted"?` · <button class="lnk" data-ics="${esc(j.id)}">เพิ่มลงปฏิทิน</button>`:""}
+      <div class="why${openWhy===j.id?" show":""}" data-why="${esc(j.id)}"><div class="q">${["ติดงานอื่น","ไม่สบาย","ติดธุระ","เดินทางไม่สะดวก"].map(q=>`<button type="button" data-q="${q}">${q}</button>`).join("")}</div><textarea placeholder="บอกเหตุผลให้หัวหน้า (ไม่บังคับ)"></textarea><div class="acts2"><button class="btn soft" data-cancelwhy>กลับ</button><button class="btn danger" data-sendno="${esc(j.id)}">ยืนยันปฏิเสธ</button></div></div>
+    </div></article>`;
+}
+function render(){
+  if(!ME)return;
+  document.title="คิวงาน · "+ME.name;
+  $("#mHero").style.setProperty("--c",ME.color||"#007AFF");
+  $("#mAvt").textContent=String(ME.name||"?").slice(0,2);$("#mName").textContent=ME.name;$("#mPos").textContent=ME.pos||"";$("#mOrg").textContent=ME.org?"ทีม "+ME.org:"คิวงานของฉัน";
+  const L=lists(),m0=new Date();m0.setDate(1);m0.setHours(0,0,0,0);const m1=new Date(m0);m1.setMonth(m1.getMonth()+1);
+  const month=(ME.jobs||[]).filter(j=>live(j)&&j.status==="accepted"&&span(j)[0]<m1&&span(j)[1]>m0).length;
+  $("#mStats").innerHTML=`<div><b>${L.pending.length}</b><span>รอตอบรับ</span></div><div><b>${L.up.length}</b><span>คิวที่จะถึง</span></div><div><b>${month}</b><span>งานเดือนนี้</span></div>`;
+  $("#nPend").textContent=L.pending.length||"";$("#nUp").textContent=L.up.length||"";
+  const base=dstr(new Date());
+  $("#mWeek").innerHTML=Array.from({length:14},(_,k)=>addD(base,k)).map(d=>{const d0=tsOf(d,"00:00"),d1=tsOf(addD(d,1),"00:00");const js=(ME.jobs||[]).filter(j=>j.jstatus!=="cancelled"&&j.status!=="declined").filter(j=>{const[a,e]=span(j);return a<d1&&d0<e;});
+    const pend=js.some(j=>j.status==="pending"),has=js.some(j=>j.status==="accepted");
+    return `<button type="button" class="wd${d===base?" today":""}${[0,6].includes(pd(d).getDay())?" we":""}${pend?" pend":has?" has":""}" data-day="${d}" title="${fD(d)}"><small>${pd(d).toLocaleDateString("th-TH",{weekday:"short"})}</small><b>${pd(d).getDate()}</b><i></i></button>`;}).join("");
+  $$("#mSeg [data-v]").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
+  const arr=L[view];
+  $("#mList").innerHTML=arr.length?arr.map(card).join(""):`<div class="mempty"><b>${view==="pending"?"ไม่มีงานรอตอบ":view==="up"?"ยังไม่มีคิวงาน":"ยังไม่มีประวัติงาน"}</b>${view==="pending"?"งานใหม่จะขึ้นตรงนี้ให้กดรับ":""}</div>`;
+}
+const $$=s=>Array.from(document.querySelectorAll(s));
+async function load(){
+  if(!sb){$("#mName").textContent="ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์";return;}
+  if(!/^[0-9a-f-]{36}$/i.test(TOKEN)){$("#mName").textContent="ลิงก์ไม่ถูกต้อง";$("#mList").innerHTML=`<div class="mempty"><b>เปิดจากลิงก์ที่หัวหน้าส่งให้</b>ขอลิงก์ใหม่จากหัวหน้างาน</div>`;return;}
+  const{data,error}=await sb.rpc("crew_me",{p_token:TOKEN});
+  if(error||!data){$("#mName").textContent="ลิงก์ใช้ไม่ได้";$("#mList").innerHTML=`<div class="mempty"><b>ลิงก์นี้ถูกยกเลิกหรือไม่ถูกต้อง</b>ขอลิงก์ใหม่จากหัวหน้างาน</div>`;return;}
+  const first=!ME;ME=data;
+  if(first){const L=lists();if(!L.pending.length)view="up";}
+  render();
+}
+async function respond(id,status,reason){
+  const{error}=await sb.rpc("crew_respond",{p_token:TOKEN,p_job:id,p_status:status,p_reason:reason||""});
+  if(error){toast(error.message||"ส่งไม่สำเร็จ ลองใหม่");return;}
+  openWhy="";toast(status==="accepted"?"รับงานแล้ว หัวหน้าเห็นทันที":"แจ้งหัวหน้าแล้ว");await load();
+}
+function ics(j){const[a,e]=span(j),f=t=>new Date(t).toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");const x=s=>String(s||"").replace(/[\\,;]/g,m=>"\\"+m).replace(/\n/g,"\\n");
+  const body=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//GearCheck//Crew//TH","BEGIN:VEVENT","UID:"+j.id+"@gearcheck","DTSTAMP:"+f(Date.now()),"DTSTART:"+f(a),"DTEND:"+f(e),"SUMMARY:"+x(j.title),"LOCATION:"+x(j.place),"DESCRIPTION:"+x([j.client,j.note].filter(Boolean).join("\n")),"END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const el=document.createElement("a");el.href=URL.createObjectURL(new Blob([body],{type:"text/calendar"}));el.download=(j.title||"งาน")+".ics";document.body.appendChild(el);el.click();setTimeout(()=>{URL.revokeObjectURL(el.href);el.remove();},3000);}
+$("#mList").addEventListener("click",e=>{
+  const g=k=>e.target.closest(k);let x;
+  if(x=g("[data-ok]")){x.disabled=true;respond(x.dataset.ok,"accepted");return;}
+  if(x=g("[data-no]")){const j=(ME.jobs||[]).find(z=>z.id===x.dataset.no);if(j&&j.status==="declined"){respond(j.id,"accepted");return;}openWhy=x.dataset.no;render();const w=document.querySelector(`[data-why="${CSS.escape(openWhy)}"] textarea`);w&&w.focus();return;}
+  if(g("[data-cancelwhy]")){openWhy="";render();return;}
+  if(x=g("[data-q]")){const t=x.closest(".why").querySelector("textarea");t.value=x.dataset.q;return;}
+  if(x=g("[data-sendno]")){const t=x.closest(".why").querySelector("textarea").value.trim();x.disabled=true;respond(x.dataset.sendno,"declined",t);return;}
+  if(x=g("[data-ics]")){const j=(ME.jobs||[]).find(z=>z.id===x.dataset.ics);if(j)ics(j);}
+});
+$("#mSeg").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;view=b.dataset.v;openWhy="";render();});
+$("#mWeek").addEventListener("click",e=>{const b=e.target.closest("[data-day]");if(!b||!ME)return;const d=b.dataset.day,d0=tsOf(d,"00:00"),d1=tsOf(addD(d,1),"00:00");
+  const j=(ME.jobs||[]).find(z=>z.jstatus!=="cancelled"&&z.status!=="declined"&&span(z)[0]<d1&&d0<span(z)[1]);
+  if(!j){toast(fD(d)+" ว่าง");return;}view=j.status==="pending"?"pending":"up";render();const el=document.getElementById("j-"+j.id);el&&el.scrollIntoView({behavior:"smooth",block:"center"});});
+$("#mRefresh").onclick=()=>{load();toast("อัปเดตแล้ว");};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
+setInterval(()=>{if(!document.hidden&&!openWhy)load();},60000);
+load();
+})();

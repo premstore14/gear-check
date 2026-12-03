@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>คิวงานของฉัน</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/crew.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+</head>
+<body class="me">
+<div class="mw">
+  <header class="mhero" id="mHero">
+    <div class="who"><span class="avt" id="mAvt">–</span><div><small id="mOrg">คิวงานของฉัน</small><h1 id="mName">กำลังโหลด…</h1><p id="mPos"></p></div></div>
+    <div class="stats" id="mStats"></div>
+  </header>
+
+  <section class="week" id="mWeek" aria-label="14 วันข้างหน้า"></section>
+
+  <nav class="seg" id="mSeg" role="tablist">
+    <button role="tab" data-v="pending" aria-selected="true">รอตอบรับ <i id="nPend"></i></button>
+    <button role="tab" data-v="up" aria-selected="false">คิวของฉัน <i id="nUp"></i></button>
+    <button role="tab" data-v="past" aria-selected="false">ที่ผ่านมา</button>
+  </nav>
+
+  <div id="mList"></div>
+  <p class="foot">ลิงก์นี้เป็นของคุณคนเดียว อย่าส่งต่อให้คนอื่น · <button type="button" id="mRefresh">รีเฟรช</button></p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="js/crew.js"></script>
+</body>
+</html>

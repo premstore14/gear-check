@@ -249,6 +249,26 @@
     <p class="gf" id="shareHint">ส่งลิงก์นี้ให้คนที่จะยืม เขากรอกฟอร์มได้เลยโดยไม่ต้องสมัคร และไม่เห็นข้อมูลหลังบ้าน</p>
   </section>
 
+  <!-- CREW -->
+  <section id="tab-crew" hidden>
+    <div class="ltrow"><h1 class="lt">คิวทีมงาน</h1><button class="addbtn" id="cjNew" aria-label="สร้างงานใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="banner" id="crewNeedSql" hidden>ต้องรันไฟล์ update-3-crew.sql ใน Supabase ก่อนใช้คิวทีมงาน</div>
+    <div id="hireBox"></div>
+    <div class="cwbar"><button class="navb" id="cwPrev" aria-label="สัปดาห์ก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><b id="cwRange"></b><button class="navb" id="cwNext" aria-label="สัปดาห์ถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="btn soft sm" id="cwToday">วันนี้</button></div>
+    <div class="cgwrap"><div class="cgrid" id="crewGrid"></div></div>
+    <div class="legend cleg"><span><i style="background:var(--green)"></i>รับงานแล้ว</span><span><i style="background:var(--orange)"></i>รอตอบรับ</span><span><i style="background:var(--red)"></i>ปฏิเสธ</span><span><i class="dash"></i>เผื่อไว้</span></div>
+    <p class="gf">แตะช่องว่างเพื่อลงงานให้คนนั้นในวันนั้น</p>
+    <div class="gh">งานที่จะถึง</div>
+    <div id="crewUpcoming"></div>
+    <div class="gh"><span>รายชื่อทีมงาน</span></div>
+    <div id="crewList"></div>
+    <button class="btn soft wide admin-only" id="crewAdd" style="margin-top:10px">+ เพิ่มทีมงาน</button>
+    <p class="gf">ทีมงานไม่ต้องสมัคร กด "ส่งลิงก์" แล้ววางใน LINE เขาเปิดดูคิวตัวเองและกดรับงานได้</p>
+    <div class="gh">ลิงก์จ้างงานสำหรับลูกค้า</div>
+    <div class="form"><div class="row" style="padding:4px 8px 4px 0"><input type="text" id="hireLink" readonly aria-label="ลิงก์หน้าจ้างงาน"><button class="btn sm" id="copyHire">คัดลอก</button></div></div>
+    <p class="gf">ลูกค้าเห็นแค่ "ว่าง" หรือ "ติดคิว" ของแต่ละคน ไม่เห็นว่าเป็นงานอะไร</p>
+  </section>
+
 </div>
 
 <nav class="tabs" aria-label="เมนู">
@@ -256,6 +276,7 @@
   <button data-tab="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8"/></svg>สแกน</button>
   <button data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17"/></svg>เช็กลิสต์</button>
   <button data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>ยืม<i class="badge" id="calBadge" hidden></i></button>
+  <button data-tab="crew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.5c2.4 0 4 1.4 4.5 3.8"/></svg>ทีม<i class="badge" id="crewBadge" hidden></i></button>
   <button data-tab="gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3"/></svg>อุปกรณ์</button>
   <button data-tab="labels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M21 14v7h-7"/></svg>ป้าย</button>
   <div class="navjob" id="navJob" role="button" tabindex="0"></div>
