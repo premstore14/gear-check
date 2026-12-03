@@ -25,7 +25,13 @@
     <div class="stats" id="mStats"></div>
   </header>
 
-  <section class="week" id="mWeek" aria-label="14 วันข้างหน้า"></section>
+  <section class="mcal" id="mCal" aria-label="ปฏิทินงาน">
+    <div class="mcal-h"><button type="button" class="mnav" id="mPrev" aria-label="เดือนก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><b id="mMonth"></b><button type="button" class="mnav" id="mNext" aria-label="เดือนถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button><button type="button" class="mtoday" id="mToday">วันนี้</button></div>
+    <div class="mcal-w"><span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span></div>
+    <div class="mcal-g" id="mGrid"></div>
+    <div class="mcal-l"><span><i class="ok"></i>รับงานแล้ว</span><span><i class="pd"></i>รอตอบรับ</span><button type="button" id="mIcs">เพิ่มทุกงานลงปฏิทินมือถือ</button></div>
+  </section>
+  <div id="mDay"></div>
 
   <nav class="seg" id="mSeg" role="tablist">
     <button role="tab" data-v="pending" aria-selected="true">รอตอบรับ <i id="nPend"></i></button>

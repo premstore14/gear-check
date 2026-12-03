@@ -1564,13 +1564,17 @@ function cjDetail(j){
     <div class="gh">ทีมงาน ${t.length} คน</div>
     <div class="agenda">${t.map(x=>{const c=crewById(x.crew_id);if(!c)return "";const s=ASG[x.status];return `<div class="ag static"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}</b><small>${esc(c.position||"")}${x.reason?" · "+esc(x.reason):""}</small></span><span class="pill ${s[1]}">${s[0]}</span><button class="btn soft sm" data-send="${c.id}">ส่ง</button></div>`;}).join("")||`<div class="ag static"><span class="t"><small>ยังไม่ได้มอบหมายใคร</small></span></div>`}</div>
     <p class="note">กด "ส่ง" เพื่อคัดลอกข้อความพร้อมลิงก์ส่วนตัว แล้ววางใน LINE ของคนนั้น</p>
-    <div class="row" style="gap:8px;margin-top:6px"><button class="btn soft" style="flex:1" data-a="cs">Call Sheet (พิมพ์/PDF)</button><button class="btn soft" style="flex:1" data-a="cst">คัดลอก Call Sheet</button></div>
+    <div class="gh">Call Sheet</div>
+    <button class="btn wide line-btn" data-a="csl">ส่ง Call Sheet เข้า LINE</button>
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn soft" style="flex:1" data-a="cst">คัดลอกข้อความ</button><button class="btn soft" style="flex:1" data-a="cs">พิมพ์ / PDF</button></div>
+    <details class="cspre"><summary>ดูข้อความก่อนส่ง</summary><pre>${esc(callSheetText(j))}</pre></details>
     <div class="acts"><button class="btn danger" data-a="cancel">${j.status==="cancelled"?"ลบงาน":"ยกเลิกงาน"}</button><button class="btn tape" data-a="edit">แก้งาน</button></div>`,
   bind:(el,close)=>{
     el.querySelectorAll("[data-send]").forEach(b=>b.onclick=()=>copyText(crewMsg(crewById(b.dataset.send),j)));
     el.querySelector('[data-a="edit"]').onclick=()=>{close();cjEdit(j);};
     el.querySelector('[data-a="cs"]').onclick=()=>openCallSheet(j);
     el.querySelector('[data-a="cst"]').onclick=()=>copyText(callSheetText(j));
+    el.querySelector('[data-a="csl"]').onclick=()=>sendLine(callSheetText(j));
     const ck=el.querySelector('[data-a="ck"]');if(ck)ck.onclick=()=>{close();jobFromCrew(j);};
     el.querySelector('[data-a="cancel"]').onclick=async()=>{close();
       if(j.status==="cancelled"){if(!await confirmSheet("ลบงาน "+j.title+"?","","ลบงาน",true))return;await sb.from("crew_jobs").delete().eq("id",j.id);}
@@ -1727,9 +1731,26 @@ ${j.note?`<h2>โน้ต</h2><div class="box">${esc(j.note).replace(/\n/g,"<br
 </body></html>`;
 }
 function openCallSheet(j){const w=window.open("","_blank");if(!w){toast("เบราว์เซอร์บล็อกหน้าต่างใหม่ อนุญาตป๊อปอัปก่อน");return;}w.document.open();w.document.write(callSheetHtml(j));w.document.close();}
-function callSheetText(j){const sh=j.sheet||{},[a,b]=cjSpan(j),ml=mapLink(j.place,sh.map);
-  const team=cjTeam(j.id).filter(x=>x.status!=="declined").map(x=>{const c=crewById(x.crew_id);return c?`- ${c.name}${c.position?" ("+c.position+")":""} เรียก ${(sh.calls||{})[c.id]||j.start_time}${c.phone?" · "+c.phone:""}`:"";}).filter(Boolean);
-  return [`📋 CALL SHEET · ${j.title}`,`📅 ${tSpan(a,b)}`,j.place?`📍 ${j.place}`:"",ml?`🗺 ${ml}`:"",sh.parking?`🅿️ ${sh.parking}`:"",(sh.schedule||[]).length?"\n⏱ ตารางเวลา\n"+sh.schedule.filter(r=>r.t||r.d).map(r=>`${r.t||""} ${r.d||""}`).join("\n"):"",team.length?"\n👥 ทีมงาน\n"+team.join("\n"):"",sh.dress?`\n👕 ${sh.dress}`:"",sh.hospital?`🏥 ${sh.hospital}`:"",j.note?`\n📝 ${j.note}`:""].filter(Boolean).join("\n");}
+function callSheetText(j){const t=ST(),sh=j.sheet||{},[a,b]=cjSpan(j),ml=mapLink(j.place,sh.map),L="━━━━━━━━━━━━";
+  const d=new Date(a).toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const team=cjTeam(j.id).filter(x=>x.status!=="declined").map(x=>({x,c:crewById(x.crew_id)})).filter(o=>o.c).sort((p,q)=>String((sh.calls||{})[p.c.id]||j.start_time).localeCompare(String((sh.calls||{})[q.c.id]||j.start_time)));
+  const gear=Object.entries(j.items||{}).map(([id,n])=>{const it=S.items.find(i=>i.id===id);return it?"▫️ "+it.name+(+n>1?" ×"+n:""):"";}).filter(Boolean);
+  const sch=(sh.schedule||[]).filter(r=>r.t||r.d);
+  return [
+    `🎬 CALL SHEET`,`《 ${j.title} 》`,t.org?`by ${t.org}`:"",L,
+    `📅 ${d}${j.day_end&&j.day_end>j.day?" – "+fD(j.day_end):""}`,
+    `⏰ คอล ${j.start_time} · เลิกประมาณ ${j.end_time}`,
+    j.place?`📍 ${j.place}`:"",ml?`🗺 แผนที่: ${ml}`:"",sh.parking?`🅿️ ที่จอดรถ: ${sh.parking}`:"",
+    sch.length?`${L}\n⏱ ตารางเวลา\n`+sch.map(r=>`${r.t||"--:--"}  ${r.d||""}`).join("\n"):"",
+    team.length?`${L}\n👥 ทีมงาน (เวลาเรียก)\n`+team.map(o=>`${(sh.calls||{})[o.c.id]||j.start_time}  ${o.c.name}${o.c.position?" · "+o.c.position:""}${o.c.phone?" · "+o.c.phone:""}${o.x.status==="pending"?" (รอยืนยัน)":""}`).join("\n"):"",
+    gear.length?`${L}\n🎥 อุปกรณ์\n`+gear.join("\n"):"",
+    (sh.dress||sh.hospital||j.note)?L:"",sh.dress?`👕 เตรียม: ${sh.dress}`:"",sh.hospital?`🏥 รพ.ใกล้สุด: ${sh.hospital}`:"",j.note?`📝 ${j.note}`:"",
+    t.phone?`${L}\n☎️ ติดต่อ ${t.org||"ออฟฟิศ"}: ${t.phone}`:""
+  ].filter(Boolean).join("\n");}
+function sendLine(text){const u="https://line.me/R/share?text="+encodeURIComponent(text);const w=window.open(u,"_blank");if(!w)location.href=u;}
 
 setTab("scan");
 })();
+
+// คลิกช่องวันที่/เวลาตรงไหนก็เปิดปฏิทินให้เลือก (ยังพิมพ์เองได้)
+document.addEventListener("click",e=>{const t=e.target;if(t&&t.matches&&t.matches("input[type=date],input[type=time]")&&!t.disabled&&typeof t.showPicker==="function"){try{t.showPicker();}catch(_){}}});
