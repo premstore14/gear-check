@@ -1509,6 +1509,7 @@ function cjEdit(j,pre){
     <div class="g2"><label class="f">ลูกค้า<input type="text" id="jC" value="${esc(j.client)}"></label><label class="f">สถานที่<input type="text" id="jP" value="${esc(j.place)}"></label></div>
     <div class="g2"><label class="f">วันเริ่ม<input type="date" id="jD" value="${esc(j.day)}"></label><label class="f">วันจบ<input type="date" id="jE" value="${esc(j.day_end||j.day)}"></label></div>
     <div class="g2"><label class="f">คอล<input type="time" id="jS" value="${esc(j.start_time)}" step="900"></label><label class="f">เลิก<input type="time" id="jW" value="${esc(j.end_time)}" step="900"></label></div>
+    <div class="qpre" id="jQ"><button type="button" data-q="am">ครึ่งคิวเช้า</button><button type="button" data-q="pm">ครึ่งคิวบ่าย</button><button type="button" data-q="1">1 คิว</button><button type="button" data-q="2">2 คิว</button><button type="button" data-q="3">3 คิว</button></div>
     <div class="chips" id="jSt" role="group"><button type="button" data-st="confirmed" aria-pressed="${j.status!=="tentative"}">ยืนยันแล้ว</button><button type="button" data-st="tentative" aria-pressed="${j.status==="tentative"}">เผื่อไว้ (ยังไม่ชัวร์)</button></div>
     <div class="gh">ทีมงาน</div><div class="cpick" id="jCrew"></div>
     <div class="gh"><span>อุปกรณ์ที่ใช้ในงานนี้</span><span>กดชุดเพื่อเพิ่มทั้งชุด</span></div><div class="gp" id="jGear"></div>
@@ -1524,6 +1525,9 @@ function cjEdit(j,pre){
     <div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">${isNew?"สร้างงาน":"บันทึก"}</button></div>`,
   bind:(el,close)=>{
     let st=j.status==="tentative"?"tentative":"confirmed";
+    el.querySelector("#jQ").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(!b)return;const q=b.dataset.q,D=el.querySelector("#jD").value||dstr(new Date()),set=(id,v)=>{el.querySelector(id).value=v;};
+      if(q==="am"){set("#jE",D);set("#jS","06:00");set("#jW","12:00");}else if(q==="pm"){set("#jE",D);set("#jS","12:00");set("#jW","18:00");}else{set("#jE",addD(D,+q-1));set("#jS","06:00");set("#jW","18:00");}
+      el.querySelector("#jD").dispatchEvent(new Event("change"));});
     el.querySelectorAll("#jSt [data-st]").forEach(b=>b.onclick=()=>{st=b.dataset.st;el.querySelectorAll("#jSt [data-st]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.st===st));});
     const span=()=>{const v=id=>el.querySelector(id).value;const d=v("#jD"),e=v("#jE")>d?v("#jE"):d;return cjSpan({day:d,day_end:e,start_time:v("#jS"),end_time:v("#jW")});};
     const draw=()=>{const[a,b]=span();el.querySelector("#jCrew").innerHTML=CR.crew.filter(c=>c.active||sel.has(c.id)).map(c=>{const bz=crewBusy(c.id,a,b,j.id),on=sel.has(c.id),as=CR.asg.find(x=>x.job_id===j.id&&x.crew_id===c.id);

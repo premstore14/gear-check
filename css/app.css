@@ -632,3 +632,4 @@ nav.tabs .kbd{display:none}
 .tk .t small{font-size:12px;color:var(--label2)}
 .tkadd{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .tkadd #tkT{flex:1 1 200px}.tkadd select,.tkadd input[type=date]{width:auto;flex:0 0 auto;background:var(--card);border:0;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;color:var(--label)}
+.qpre{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.qpre button{border:0;background:var(--fill);color:var(--label);font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:99px;cursor:pointer}.qpre button:hover{background:color-mix(in srgb,var(--blue) 15%,transparent);color:var(--blue)}
