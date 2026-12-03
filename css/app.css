@@ -512,3 +512,8 @@ input[type=time]{border:0;background:transparent;font-size:17px;color:var(--labe
 @media (min-width: 1500px) {
   #tab-scan { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
 }
+/* public borrow page: centered single column on any screen */
+@media (min-width: 1000px) {
+  body.pub .wrap { max-width: 680px; margin: 0 auto; padding: 40px 28px 72px; }
+  body.pub .form, body.pub .items, body.pub .agenda { border-radius: 14px; }
+}
