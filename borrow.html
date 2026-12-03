@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ขอยืมอุปกรณ์</title>
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="lt">ขอยืมอุปกรณ์</h1>
+  <p class="gf" id="bOrg" style="margin-top:-8px"></p>
+
+  <div class="gh">ข้อมูลผู้ยืม</div>
+  <div class="form">
+    <input type="text" id="bName" placeholder="ชื่อ–นามสกุล" aria-label="ชื่อผู้ยืม" autocomplete="name">
+    <input type="text" id="bPhone" placeholder="เบอร์โทร" aria-label="เบอร์โทร" inputmode="tel" autocomplete="tel">
+    <input type="text" id="bOrgIn" placeholder="สังกัด / โปรเจกต์" aria-label="สังกัดหรือโปรเจกต์">
+  </div>
+
+  <div class="gh">เวลา</div>
+  <div class="form dt2"><div class="r"><span>รับของ</span><span class="dtv"><input type="date" id="bFrom" aria-label="วันรับของ"><input type="time" id="bFromT" value="09:00" step="900" aria-label="เวลารับของ"></span></div><div class="r"><span>คืนของ</span><span class="dtv"><input type="date" id="bTo" aria-label="วันคืนของ"><input type="time" id="bToT" value="18:00" step="900" aria-label="เวลาคืนของ"></span></div></div>
+  <div class="dur" id="bDur"><span>ระยะเวลายืม</span><span></span></div>
+
+  <div class="gh"><span>เลือกอุปกรณ์</span><span id="bCount"></span></div>
+  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="bSearch" placeholder="ค้นหาอุปกรณ์" aria-label="ค้นหาอุปกรณ์"></div>
+  <div id="bItems"><div class="empty"><p>กำลังโหลดรายการอุปกรณ์…</p></div></div>
+
+  <div class="gh">หมายเหตุ</div>
+  <div class="form"><textarea id="bNote" placeholder="ใช้ทำอะไร สถานที่ หรือรายละเอียดอื่น" aria-label="หมายเหตุ" style="min-height:80px"></textarea></div>
+
+  <button class="btn wide" id="bSend" style="margin-top:20px">ส่งคำขอยืม</button>
+  <p class="gf" style="text-align:center">ไม่ต้องสมัครสมาชิก เจ้าของอุปกรณ์จะติดต่อกลับตามเบอร์ที่ให้ไว้</p>
+
+  <div class="gh"><span>คำขอของฉัน</span><span id="bRefresh" style="color:var(--blue);cursor:pointer">รีเฟรช</span></div>
+  <div id="bMine"><div class="empty"><p>ยังไม่มีคำขอจากเครื่องนี้</p></div></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="js/borrow.js"></script>
+</body>
+</html>

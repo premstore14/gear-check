@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gear Check</title>
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gear Check">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.1.2/dist/iife/reader/index.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="js/config.js"></script>
+</head>
+<body class="booting">
+<!-- auth / gate screens -->
+<div class="gate" id="gate" hidden>
+  <div class="gatebox">
+    <img src="icons/icon-192.png" alt="" class="gateicon">
+    <h1 class="gatet">Gear Check</h1>
+    <p class="gatesub" id="gateSub">เข้าสู่ระบบเพื่อจัดการอุปกรณ์</p>
+    <div id="gateLogin">
+      <div class="form">
+        <input type="text" id="aEmail" placeholder="อีเมล" autocomplete="email" inputmode="email" autocapitalize="off" aria-label="อีเมล">
+        <input type="password" id="aPass" placeholder="รหัสผ่าน (อย่างน้อย 6 ตัว)" autocomplete="current-password" aria-label="รหัสผ่าน">
+      </div>
+      <button class="btn wide" id="aLogin" style="margin-top:16px">เข้าสู่ระบบ</button>
+      <button class="btn soft wide" id="aSignup" style="margin-top:10px">สมัครบัญชีใหม่</button>
+      <p class="gf" style="text-align:center;margin-top:14px">คนแรกที่สมัครจะเป็น admin คนต่อไปต้องให้ admin เพิ่มอีเมลก่อน</p>
+    </div>
+    <div id="gatePending" hidden>
+      <div class="kv"><div><span>อีเมล</span><b id="pEmail"></b></div><div><span>สถานะ</span><b>รอ admin ให้สิทธิ์</b></div></div>
+      <button class="btn wide" id="pRecheck" style="margin-top:16px">ตรวจสอบอีกครั้ง</button>
+      <button class="btn soft wide" id="pOut" style="margin-top:10px">ออกจากระบบ</button>
+    </div>
+    <div id="gateConfig" hidden>
+      <p class="gf" style="text-align:center">ยังไม่ได้ใส่ค่า Supabase ในไฟล์ <code>js/config.js</code> ดูวิธีตั้งค่าใน README</p>
+    </div>
+  </div>
+</div>
+
+
+<div class="wrap">
+  <header class="jobbar" id="jobbar">
+    <button class="jobbtn" id="jobBtn" aria-label="เลือกหรือจัดการงาน">
+      <span class="t"><small>งาน</small><b id="jobName">งานแรก</b></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="mode" role="group" aria-label="โหมดเช็ก">
+      <button data-mode="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>ออกกอง</button>
+      <button data-mode="in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>เก็บกลับ</button>
+    </div>
+  </header>
+
+  <!-- SCAN -->
+  <section id="tab-scan">
+    <button class="banner" id="overdueBanner" hidden></button>
+    <div class="kpis" id="kpis"></div>
+    <div class="scanpanel">
+    <div class="prog">
+      <div class="ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="tr" cx="32" cy="32" r="27"/><circle class="fg" id="ringFg" cx="32" cy="32" r="27" stroke-dasharray="169.65" stroke-dashoffset="169.65"/></svg></div>
+      <div class="info">
+        <div class="big" id="cnt">0<span>/0</span></div>
+        <div class="lbl"><b id="cntLbl">ออกกองแล้ว</b><span id="leftLbl"></span></div>
+      </div>
+    </div>
+    <div class="bar" id="bar"><i id="barFill" style="width:0"></i></div>
+
+    <div class="shoot">
+      <label class="shutter" id="shutter" for="photoIn" role="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+        <span id="shutterTxt">ถ่ายป้าย</span>
+      </label>
+      <input type="file" id="photoIn" accept="image/*" capture="environment" class="vh">
+      <p class="hint">กดแล้วถ่ายรูปป้าย QR หรือบาร์โค้ด ถ่ายหลายป้ายในรูปเดียวได้</p>
+    </div>
+
+    <div class="sub">
+      <input type="text" id="manualCode" placeholder="พิมพ์รหัส เช่น EQ-001" autocomplete="off" autocapitalize="characters" aria-label="พิมพ์รหัสอุปกรณ์">
+      <button class="btn" id="manualBtn">เช็ก</button>
+    </div>
+    <button class="btn line wide" id="liveBtn" style="margin-top:8px" hidden>สแกนต่อเนื่องด้วยกล้องสด</button>
+    <div class="cam" id="camBox" hidden><div id="reader"></div></div>
+
+    <div class="res" id="res" aria-live="polite"><span class="ico">–</span><span class="t"><b>พร้อมสแกน</b><small>ผลการสแกนจะขึ้นตรงนี้</small></span></div>
+
+    </div>
+    <div class="side">
+    <div class="dcard" id="dues"></div>
+    <div class="dcard" id="cats"></div>
+    <div class="recent" id="recentBox" hidden>
+      <h3><span>สแกนล่าสุด</span></h3>
+      <div id="recent"></div>
+    </div>
+    </div>
+  </section>
+
+  <!-- LIST -->
+  <section id="tab-list" hidden>
+    <div class="chips" role="group" aria-label="กรองรายการ">
+      <button data-f="todo">ยังขาด</button>
+      <button data-f="done">เช็กแล้ว</button>
+      <button data-f="all">ทั้งหมด</button>
+    </div>
+    <button class="btn soft wide" id="docBtn" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg>พิมพ์ใบเบิก–คืน (ทางการ)</button>
+    <div id="listBody"></div>
+    <div class="listacts">
+      <button class="btn soft sm" id="pickBtn">เลือกอุปกรณ์ของงานนี้</button>
+      <button class="btn danger sm" id="resetBtn">ล้างการเช็กโหมดนี้</button>
+    </div>
+  </section>
+
+  <!-- GEAR -->
+  <section id="tab-gear" hidden>
+    <h1 class="lt">อุปกรณ์</h1>
+    <div class="gh admin-only">เพิ่มอุปกรณ์</div>
+    <div class="form admin-only">
+      <input type="text" id="gName" placeholder="ชื่อ เช่น Sony FX6 Body" aria-label="ชื่ออุปกรณ์">
+      <input type="text" id="gCat" placeholder="หมวด เช่น กล้อง เลนส์ แบต" list="catList" aria-label="หมวด">
+      <datalist id="catList"></datalist>
+      <div class="row">
+        <input type="text" id="gCode" placeholder="รหัส (เว้นว่างได้)" autocapitalize="characters" aria-label="รหัส" style="font-family:var(--f-code)">
+        <label class="btn soft sm" for="codePhotoIn">ถ่ายบาร์โค้ดเดิม</label>
+        <input type="file" id="codePhotoIn" accept="image/*" capture="environment" class="vh">
+      </div>
+      <button class="btn tape wide" id="gAdd">เพิ่มอุปกรณ์</button>
+    </div>
+    <details class="admin-only">
+      <summary>เพิ่มทีละหลายชิ้น</summary>
+      <div class="stack">
+        <p class="note">บรรทัดละรายการ: ชื่อ, หมวด, จำนวน — เช่น <span class="code">แบต NP-F970, แบต, 6</span></p>
+        <textarea id="bulk" aria-label="รายการอุปกรณ์หลายชิ้น"></textarea>
+        <button class="btn" id="bulkAdd">เพิ่มทั้งหมด</button>
+      </div>
+    </details>
+    <div class="sec">
+      <h3><span>อุปกรณ์ทั้งหมด</span><span id="gCount"></span></h3>
+      <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="gSearch" placeholder="ค้นหาชื่อหรือรหัส" aria-label="ค้นหาอุปกรณ์"></div>
+      <div id="gearBody"></div>
+    </div>
+    <details class="admin-only">
+      <summary>สำรองข้อมูล</summary>
+      <div class="stack">
+        <p class="note">บันทึกข้อมูลทั้งหมดเป็นไฟล์ไว้ในเครื่อง แล้วนำกลับมาใช้ได้ทุกเมื่อ</p>
+        <div class="row" style="flex-wrap:wrap">
+          <button class="btn sm" id="exportBtn">ดาวน์โหลดไฟล์สำรอง</button>
+          <label class="btn line sm" for="importIn">นำเข้าจากไฟล์</label>
+          <input type="file" id="importIn" accept=".json,application/json" class="vh">
+        </div>
+      </div>
+    </details>
+    <div class="gh admin-only">ทีมงาน</div>
+    <div class="form admin-only"><button class="btn soft wide" id="teamBtn">จัดการทีมงานและสิทธิ์</button></div>
+    <div class="gh">บัญชี</div>
+    <div class="kv" id="acct"><div><span>อีเมล</span><b id="acctEmail">–</b></div><div><span>สิทธิ์</span><b id="acctRole">–</b></div></div>
+    <div class="form" style="margin-top:12px"><button class="btn danger wide" id="signOut">ออกจากระบบ</button></div>
+    <div class="sync" id="sync"><i></i><span id="syncTxt"></span></div>
+  </section>
+
+  <!-- LABELS -->
+  <section id="tab-labels" hidden>
+    <h1 class="lt">ป้าย</h1>
+    <div class="gh">รูปแบบ</div>
+    <div class="form">
+      <div class="mode" role="group" aria-label="ชนิดป้าย" id="lType">
+        <button data-lt="qr" aria-pressed="true">QR</button>
+        <button data-lt="bar" aria-pressed="false">บาร์โค้ด</button>
+      </div>
+      <div class="mode" role="group" aria-label="สไตล์ป้าย" id="lStyle">
+        <button data-st="crew" aria-pressed="true">สไตล์กอง</button>
+        <button data-st="formal" aria-pressed="false">ทางการ</button>
+      </div>
+      <div class="chk" id="formalOpts" hidden>
+        <label><input type="checkbox" id="oCat"> แสดงหมวด</label>
+        <label><input type="checkbox" id="oFoot"> แสดงข้อความท้ายป้าย</label>
+      </div>
+      <div class="mode" role="group" aria-label="ปลายทางการพิมพ์" id="lTarget">
+        <button data-tg="print" aria-pressed="true">พิมพ์ทั่วไป</button>
+        <button data-tg="niim" aria-pressed="false">Niimbot</button>
+      </div>
+    </div>
+    <div class="gh">ขนาดและหมวด</div>
+    <div class="form">
+      <select id="lCat" aria-label="หมวดที่จะทำป้าย"></select>
+      <div class="niim" id="niimBox" hidden>
+        <select id="nModel" aria-label="รุ่นเครื่อง Niimbot">
+          <option value="BP">B21 Pro / B1 Pro / B3S Pro (300 dpi · ม้วนกว้างสูงสุด 5 ซม.)</option>
+          <option value="B">B1 / B21 / B3S / B18 (203 dpi · ม้วนกว้างสูงสุด 5 ซม.)</option>
+          <option value="D">D11 / D110 / D101 (ม้วนแคบ 1.2–1.5 ซม.)</option>
+        </select>
+        <select id="nSize" aria-label="ขนาดม้วนสติกเกอร์"></select>
+        <div class="mode" role="group" aria-label="แนวป้าย" id="nOrient"><button data-o="land" aria-pressed="false">▭ แนวนอน</button><button data-o="port" aria-pressed="true">▯ แนวตั้ง</button></div>
+      </div>
+      <select id="lSize" aria-label="ขนาดป้าย">
+        <option value="40">ป้ายกลาง (กว้าง 4 ซม.)</option>
+        <option value="30">ป้ายเล็ก (กว้าง 3 ซม.)</option>
+        <option value="25">ป้ายจิ๋ว (กว้าง 2.5 ซม.) สำหรับแบต การ์ด</option>
+        <option value="custom">กำหนดขนาดเอง (ซม.)</option>
+      </select>
+      <div class="cust" id="custBox" hidden>
+        <label><span>กว้าง (ซม.)</span><input type="number" id="cW" inputmode="decimal" min="1.5" max="19" step="0.1" value="5"></label>
+        <span class="x">×</span>
+        <label><span>สูง (ซม.)</span><input type="number" id="cH" inputmode="decimal" min="1" max="27" step="0.1" placeholder="อัตโนมัติ"></label>
+      </div>
+    </div>
+    <p class="gf" id="sizeNote"></p>
+    <div class="gh">บันทึก</div>
+    <div class="form">
+      <div class="dlgrid">
+        <button class="btn tape" id="labEach">แยกทีละรูป</button>
+        <button class="btn soft" id="labImg">รวมเป็น .zip</button>
+      </div>
+      <button class="btn line wide" id="labDl">บันทึกแผ่น A4 เป็นรูป (พร้อมพิมพ์)</button>
+    </div>
+    <p class="gf" id="labHelp"></p>
+    <div class="form admin-only" style="margin-top:22px"><button class="btn soft wide" id="setBtn2">ตั้งค่าชื่อบริษัท โลโก้ และข้อความ</button></div>
+    <div class="labs" id="labels"></div>
+  </section>
+
+  <!-- CALENDAR / LOANS -->
+  <section id="tab-cal" hidden>
+    <div class="ltrow"><h1 class="lt">ยืม–คืน</h1><button class="addbtn" id="newLoanBtn" aria-label="บันทึกการยืมใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div id="calAlerts"></div>
+    <div class="calcard">
+      <div class="calhd"><button class="navb" id="calPrev" aria-label="เดือนก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><b id="calMonth"></b><button class="navb" id="calNext" aria-label="เดือนถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
+      <div class="calgrid" id="calGrid"></div>
+      <div class="legend"><span><i style="background:var(--blue)"></i>งานถ่าย</span><span><i style="background:var(--orange)"></i>ยืม</span><span><i style="background:var(--red)"></i>เลยกำหนด</span></div>
+    </div>
+    <div class="gh" id="calDayTitle"></div>
+    <div id="calDay"></div>
+    <div class="gh">ลิงก์ขอยืมสำหรับคนนอก</div>
+    <div class="form"><div class="row" style="padding:4px 8px 4px 0"><input type="text" id="borrowLink" readonly aria-label="ลิงก์หน้าขอยืม"><button class="btn sm" id="copyLink">คัดลอก</button></div></div>
+    <p class="gf" id="shareHint">ส่งลิงก์นี้ให้คนที่จะยืม เขากรอกฟอร์มได้เลยโดยไม่ต้องสมัคร และไม่เห็นข้อมูลหลังบ้าน</p>
+  </section>
+
+</div>
+
+<nav class="tabs" aria-label="เมนู">
+  <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8"/></svg></i><span><b>Gear Check</b><small>เช็กอุปกรณ์กอง</small></span></div>
+  <button data-tab="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8"/></svg>สแกน</button>
+  <button data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17"/></svg>เช็กลิสต์</button>
+  <button data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>ยืม<i class="badge" id="calBadge" hidden></i></button>
+  <button data-tab="gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3"/></svg>อุปกรณ์</button>
+  <button data-tab="labels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M21 14v7h-7"/></svg>ป้าย</button>
+  <div class="navjob" id="navJob" role="button" tabindex="0"></div>
+</nav>
+<div class="toast" id="toast" role="status"></div>
+<div id="reader-file"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
