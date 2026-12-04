@@ -162,23 +162,74 @@
       <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="gSearch" placeholder="ค้นหาชื่อหรือรหัส" aria-label="ค้นหาอุปกรณ์"></div>
       <div id="gearBody"></div>
     </div>
-    <details class="admin-only">
-      <summary>สำรองข้อมูล</summary>
-      <div class="stack">
-        <p class="note">บันทึกข้อมูลทั้งหมดเป็นไฟล์ไว้ในเครื่อง แล้วนำกลับมาใช้ได้ทุกเมื่อ</p>
-        <div class="row" style="flex-wrap:wrap">
-          <button class="btn sm" id="exportBtn">ดาวน์โหลดไฟล์สำรอง</button>
-          <label class="btn line sm" for="importIn">นำเข้าจากไฟล์</label>
-          <input type="file" id="importIn" accept=".json,application/json" class="vh">
-        </div>
-      </div>
-    </details>
-    <div class="gh admin-only">ทีมงาน</div>
-    <div class="form admin-only"><button class="btn soft wide" id="teamBtn">จัดการทีมงานและสิทธิ์</button><button class="btn soft wide" id="setBtn3">แบรนด์ สี โลโก้ และช่องทางติดต่อ</button></div>
+  </section>
+
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" hidden>
+    <h1 class="lt">ตั้งค่า</h1>
+    <div class="scols">
+    <div class="scol">
+    <button type="button" class="pcard" id="pCard"><span class="pav" id="pAv">–</span><span class="pt"><b id="acctName">–</b><small id="acctEmail">–</small></span><span class="prole" id="acctRole">–</span></button>
+    <div class="gh">แจ้งเตือน</div>
+    <div class="lnwrap" id="lineCard" hidden style="margin-top:0"></div>
+    <div class="gh">การแสดงผล</div>
+    <div class="sgroup">
+      <div class="srow static"><i style="--c:#5856D6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></i><span><b>ธีม</b></span><div class="seg3" id="themeSeg" role="group" aria-label="ธีม"><button data-th="auto">อัตโนมัติ</button><button data-th="light">สว่าง</button><button data-th="dark">มืด</button></div></div>
+    </div>
     <div class="gh">บัญชี</div>
-    <div class="kv" id="acct"><div><span>ชื่อ</span><b id="acctName">–</b></div><div><span>อีเมล</span><b id="acctEmail">–</b></div><div><span>สิทธิ์</span><b id="acctRole">–</b></div></div>
-    <div class="form" style="margin-top:12px"><button class="btn soft wide" id="editName">แก้ชื่อของฉัน</button><button class="btn danger wide" id="signOut">ออกจากระบบ</button></div>
-    <div class="sync" id="sync"><i></i><span id="syncTxt"></span></div>
+    <div class="sgroup">
+      <button type="button" class="srow" id="editName"><i style="--c:#8E8E93"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg></i><span><b>แก้ชื่อของฉัน</b><small>ชื่อเล่นที่ทีมเห็น</small></span><em></em></button>
+      <button type="button" class="srow red" id="signOut"><i style="--c:#FF3B30"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg></i><span><b>ออกจากระบบ</b></span></button>
+    </div>
+    </div>
+    <div class="scol">
+    <div class="admin-only">
+    <div class="gh">สตูดิโอ</div>
+    <div class="sgroup">
+      <button type="button" class="srow" data-set="brand"><i style="--c:#FF2D55"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2z"/><path d="M4 20c0-2 1-3 2.5-3"/></svg></i><span><b>แบรนด์และโลโก้</b><small>ชื่อบริษัท สีประจำ โลโก้</small></span><em></em></button>
+      <button type="button" class="srow" data-set="contact"><i style="--c:#34C759"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></i><span><b>ช่องทางติดต่อ</b><small>แสดงในหน้าขอยืมและจ้างทีม</small></span><em></em></button>
+      <button type="button" class="srow" data-set="line"><i style="--c:#06C755"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4C7 4 3 7.2 3 11.2c0 2.6 1.8 4.9 4.5 6.1L7 20.5l3.6-2.3c.5.1.9.1 1.4.1 5 0 9-3.2 9-7.1S17 4 12 4z"/></svg></i><span><b>LINE OA</b><small>Basic ID และโควตาข้อความ</small></span><em></em></button>
+      <button type="button" class="srow" id="teamBtn"><i style="--c:#007AFF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.5c2.4 0 4 1.4 4.5 3.8"/></svg></i><span><b>ทีมงานและสิทธิ์</b><small>ใครเข้าแอปได้ แอดมิน/สตาฟ</small></span><em></em></button>
+    </div>
+    <div class="gh">เอกสารและป้าย</div>
+    <div class="sgroup">
+      <button type="button" class="srow" data-set="tag"><i style="--c:#FF9500"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></i><span><b>ข้อความบนป้ายทางการ</b><small>หัวป้าย ท้ายป้าย มุมขวาล่าง</small></span><em></em></button>
+      <button type="button" class="srow" data-set="doc"><i style="--c:#AF52DE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i><span><b>ใบเบิก–คืน</b><small>ชื่อเอกสาร เลขที่ ช่องเซ็น</small></span><em></em></button>
+    </div>
+    </div>
+    <div class="gh">ลิงก์สำหรับคนนอก</div>
+    <div class="sgroup">
+      <button type="button" class="srow" data-copy="borrow.html"><i style="--c:#0FA3A3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i><span><b>หน้าขอยืมอุปกรณ์</b><small>กดเพื่อคัดลอกลิงก์</small></span><span class="cp">คัดลอก</span></button>
+      <button type="button" class="srow" data-copy="hire.html"><i style="--c:#E0563B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i><span><b>หน้าจ้างทีมงาน</b><small>กดเพื่อคัดลอกลิงก์</small></span><span class="cp">คัดลอก</span></button>
+    </div>
+    <div class="admin-only">
+    <div class="gh">ข้อมูล</div>
+    <div class="sgroup">
+      <div class="srow static"><i style="--c:#30B0C7"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/></svg></i><span><b>ซิงก์ข้อมูล</b><small class="sync" id="sync"><i></i><span id="syncTxt"></span></small></span></div>
+      <button type="button" class="srow" id="exportBtn"><i style="--c:#8E8E93"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></i><span><b>ดาวน์โหลดไฟล์สำรอง</b><small>เก็บทุกอย่างเป็นไฟล์ .json</small></span></button>
+      <label class="srow" for="importIn"><i style="--c:#8E8E93"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg></i><span><b>นำเข้าจากไฟล์สำรอง</b><small>แทนที่ข้อมูลปัจจุบัน</small></span></label>
+      <input type="file" id="importIn" accept=".json,application/json" class="vh">
+    </div>
+    </div>
+    <p class="ver">Gear Check · Banana Sound Studio</p>
+    </div>
+    </div>
+  </section>
+
+  <!-- MENU (mobile) -->
+  <section id="tab-menu" hidden>
+    <h1 class="lt">เมนู</h1>
+    <button type="button" class="pcard" data-go="settings"><span class="pav" id="mAv">–</span><span class="pt"><b id="mNm">–</b><small>ดูโปรไฟล์และตั้งค่า</small></span><em></em></button>
+    <div class="tiles">
+      <button type="button" class="tile" data-go="gear" style="--c:#007AFF"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3"/></svg></i><b>อุปกรณ์</b><small id="mtGear">–</small></button>
+      <button type="button" class="tile" data-go="labels" style="--c:#FF9500"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M21 14v7h-7"/></svg></i><b>ป้าย</b><small>พิมพ์ QR / บาร์โค้ด</small></button>
+      <button type="button" class="tile" data-copy="borrow.html" style="--c:#0FA3A3"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i><b>ลิงก์ขอยืม</b><small>แตะเพื่อคัดลอก</small></button>
+      <button type="button" class="tile" data-copy="hire.html" style="--c:#E0563B"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i><b>ลิงก์จ้างทีม</b><small>แตะเพื่อคัดลอก</small></button>
+    </div>
+    <div class="sgroup" style="margin-top:22px">
+      <button type="button" class="srow" data-go="settings"><i style="--c:#8E8E93"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></i><span><b>ตั้งค่า</b><small>แจ้งเตือน แบรนด์ เอกสาร ข้อมูล</small></span><em></em></button>
+    </div>
   </section>
 
   <!-- LABELS -->
@@ -239,7 +290,7 @@
       <button class="btn line wide" id="labDl">บันทึกแผ่น A4 เป็นรูป (พร้อมพิมพ์)</button>
     </div>
     <p class="gf" id="labHelp"></p>
-    <div class="form admin-only" style="margin-top:22px"><button class="btn soft wide" id="setBtn2">ตั้งค่าชื่อบริษัท โลโก้ และข้อความ</button></div>
+    <div class="form admin-only" style="margin-top:22px"><button class="btn soft wide" id="setBtn2" data-set="tag">แก้ข้อความบนป้าย</button></div>
     <div class="labs" id="labels"></div>
   </section>
 
@@ -294,9 +345,11 @@
   <button data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17"/></svg>เช็กลิสต์</button>
   <button data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>ยืม<i class="badge" id="calBadge" hidden></i></button>
   <button data-tab="crew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.5c2.4 0 4 1.4 4.5 3.8"/></svg>ทีม<i class="badge" id="crewBadge" hidden></i></button>
-  <button data-tab="gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3"/></svg>อุปกรณ์</button>
-  <button data-tab="labels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M21 14v7h-7"/></svg>ป้าย</button>
-  <p class="kbd">⌥/Alt + 1–6 สลับเมนู<br>หน้าสแกน: ยิงเครื่องสแกน USB ได้เลย</p>
+  <button data-tab="gear" class="dk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 11l5-3v9l-5-3"/></svg>อุปกรณ์</button>
+  <button data-tab="labels" class="dk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M21 14v7h-7"/></svg>ป้าย</button>
+  <button data-tab="settings" class="dk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>ตั้งค่า</button>
+  <button data-tab="menu" class="mb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>เมนู</button>
+  <p class="kbd">⌥/Alt + 1–7 สลับเมนู<br>หน้าสแกน: ยิงเครื่องสแกน USB ได้เลย</p>
   <div class="navjob" id="navJob" role="button" tabindex="0"></div>
 </nav>
 <div class="toast" id="toast" role="status"></div>
@@ -305,6 +358,7 @@
 <script src="js/workflow.js"></script>
 <script src="js/labels-unique.js"></script>
 <script src="js/labels-bold.js"></script>
+<script src="js/line-ui.js"></script>
 <script src="js/app.js"></script>
 <script src="js/picker.js"></script>
 </body>

@@ -111,6 +111,11 @@ async function load(){
   const first=!ME;ME=data;
   if(first){const L=lists();if(!L.pending.length)view="up";}
   render();
+  if(first&&window.LineCard)window.LineCard($("#mLine"),{toast,pitch:"รู้ทันทีเมื่อมีงานใหม่ งานเปลี่ยน หรือใกล้เวลาคอล",
+    topics:[["new_job","งานใหม่เข้า","กดรับหรือปฏิเสธได้จากลิงก์"],["change","งานเปลี่ยนหรือยกเลิก","วัน เวลา หรือสถานที่เปลี่ยน"],["remind","เตือนก่อนคอล","ล่วงหน้า 12 ชม. พร้อมแผนที่"],["task","งานย่อยใกล้ครบกำหนด","แจ้งก่อน 1 วัน"]],
+    status:async()=>{const{data,error}=await sb.rpc("line_crew_status",{p_token:TOKEN});if(error)throw error;return data;},
+    code:async()=>{const{data,error}=await sb.rpc("line_crew_code",{p_token:TOKEN});if(error)throw error;return data;},
+    set:async(p,u)=>{const{error}=await sb.rpc("line_crew_set",{p_token:TOKEN,p_prefs:p,p_unlink:!!u});if(error)throw error;}});
 }
 async function respond(id,status,reason){
   const{error}=await sb.rpc("crew_respond",{p_token:TOKEN,p_job:id,p_status:status,p_reason:reason||""});

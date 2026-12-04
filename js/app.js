@@ -101,7 +101,7 @@ function askName(force){
   bind:(el,close)=>{el.querySelector('[data-v="0"]').onclick=()=>close();el.querySelector('[data-v="1"]').onclick=async()=>{
     const n=el.querySelector("#nN").value.trim(),f=el.querySelector("#nF").value.trim();if(!n){toast("ใส่ชื่อเล่น");return;}
     const{error}=await sb.rpc("set_my_name",{p_nick:n,p_full:f});if(error){toast("บันทึกไม่สำเร็จ");return;}
-    ME_PROF.nickname=n;ME_PROF.full_name=f;ME_NAME=n;$("#acctName").textContent=n+(f?" · "+f:"");close();toast("บันทึกชื่อแล้ว");};}});
+    ME_PROF.nickname=n;ME_PROF.full_name=f;ME_NAME=n;$("#acctName").textContent=n+(f?" · "+f:"");paintMe();close();toast("บันทึกชื่อแล้ว");};}});
 }
 function gate(mode){
   document.body.classList.remove("booting");
@@ -116,16 +116,27 @@ async function onSession(session){
   ROLE=(!error&&data&&data.role)||"none";
   if(ROLE!=="admin"&&ROLE!=="staff"){ready=false;$("#pEmail").textContent=ME_EMAIL;gate("pending");return;}
   document.body.classList.toggle("role-staff",ROLE==="staff");document.body.classList.toggle("role-admin",ROLE==="admin");
-  $("#acctEmail").textContent=ME_EMAIL;$("#acctName").textContent=ME_NAME?(ME_NAME+(ME_PROF.full_name?" · "+ME_PROF.full_name:"")):"ยังไม่ได้ตั้งชื่อ";$("#acctRole").textContent=ROLE_TH[ROLE];
+  $("#acctEmail").textContent=ME_EMAIL;$("#acctName").textContent=ME_NAME?(ME_NAME+(ME_PROF.full_name?" · "+ME_PROF.full_name:"")):"ยังไม่ได้ตั้งชื่อ";$("#acctRole").textContent=ROLE_TH[ROLE];paintMe();
   gate(null);
-  try{await pullAll();ready=true;setSync("cloud");startRealtime();loadCrew();askName();loadNames();}
+  try{await pullAll();ready=true;setSync("cloud");startRealtime();loadCrew();askName();loadNames();initLine();}
   catch(e){toast("โหลดข้อมูลไม่สำเร็จ: "+(e.message||""));ready=false;setSync("error");}
 }
-const TABKEYS=["scan","list","cal","crew","gear","labels"];
+let lineUI=null;
+function paintMe(){const n=ME_NAME||ME_EMAIL||"?";$("#pAv").textContent=$("#mAv").textContent=n.slice(0,2);$("#mNm").textContent=ME_NAME||"ยังไม่ได้ตั้งชื่อ";}
+function initLine(){
+  if(ROLE==="admin"){const u=location.origin+location.pathname.replace(/\/[^/]*$/,"");if(ST().siteUrl!==u){setST({siteUrl:u});}}
+  if(lineUI){lineUI.reload();return;}if(!window.LineCard)return;
+  const topics=[["request","คำขอยืมใหม่","จากหน้าขอยืม"],["hire","คำขอจ้างใหม่","จากหน้าจ้างทีม"],["respond","ทีมรับหรือปฏิเสธงาน",""],["overdue","ของเลยกำหนดคืน","สรุปวันละครั้ง 09:00"],["morning","สรุปงานเช้า","ทุกวัน 08:00"]];
+  lineUI=window.LineCard($("#lineCard"),{toast,admin:ROLE==="admin",topics,pitch:"คำขอใหม่ ทีมตอบรับ ของเลยกำหนด เด้งเข้า LINE",
+    status:async()=>{const{data,error}=await sb.rpc("line_me_status");if(error)throw error;return data;},
+    code:async()=>{const{data,error}=await sb.rpc("line_me_code");if(error)throw error;return data;},
+    set:async(p,u)=>{const{error}=await sb.rpc("line_me_set",{p_prefs:p,p_unlink:!!u});if(error)throw error;}});
+}
+const TABKEYS=["scan","list","cal","crew","gear","labels","settings"];
 document.addEventListener("keydown",e=>{
   if(document.querySelector(".scrim"))return;
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||"")||(e.target&&e.target.isContentEditable);
-  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^Digit[1-6]$/.test(e.code)){e.preventDefault();setTab(TABKEYS[+e.code.slice(5)-1]);return;}
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^Digit[1-7]$/.test(e.code)){e.preventDefault();setTab(TABKEYS[+e.code.slice(5)-1]);return;}
   // หน้าสแกน: พิมพ์หรือยิงเครื่องสแกน USB ได้เลยโดยไม่ต้องคลิกช่อง
   if(tab==="scan"&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.length===1&&/[\w-]/.test(e.key)){const m=$("#manualCode");m.focus();}
 });
@@ -410,11 +421,12 @@ function renderLabels(){
 }
 let prevTok=0;
 $$("#lType button").forEach(b=>b.onclick=()=>{lType=b.dataset.lt;renderLabels();});
-function render(){applyBrand();renderHeader();renderRecent();updateAlerts();if(tab==="list")renderList();if(tab==="gear")renderGear();if(tab==="labels")renderLabels();if(tab==="cal")renderCal();if(tab==="crew")renderCrew();}
+function render(){applyBrand();renderHeader();renderRecent();updateAlerts();if(tab==="list")renderList();if(tab==="gear")renderGear();if(tab==="labels")renderLabels();if(tab==="cal")renderCal();if(tab==="crew")renderCrew();const mg=$("#mtGear");if(mg)mg.textContent=S.items.length+" รายการ";}
 function setTab(t){
-  tab=t;["scan","list","gear","labels","cal","crew"].forEach(x=>$("#tab-"+x).hidden=x!==t);
-  $$("nav.tabs button").forEach(b=>b.dataset.tab===t?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  $("#jobbar").hidden=t==="gear"||t==="labels"||t==="cal"||t==="crew"||t==="borrow";
+  tab=t;["scan","list","gear","labels","cal","crew","settings","menu"].forEach(x=>$("#tab-"+x).hidden=x!==t);
+  const nt=(t==="gear"||t==="labels"||t==="settings")&&matchMedia("(max-width:999px)").matches?"menu":t;
+  $$("nav.tabs button").forEach(b=>b.dataset.tab===nt?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  $("#jobbar").hidden=t==="settings"||t==="menu"||t==="gear"||t==="labels"||t==="cal"||t==="crew"||t==="borrow";
   if(t!=="scan"&&liveOn)stopLive();
   if(t!=="list")picking=false;
   render();window.scrollTo(0,0);
@@ -820,10 +832,11 @@ function applyBrand(){
   if(t.logo){if(!ic.querySelector("img")||ic.querySelector("img").src!==t.logo){ic.innerHTML="";const im=new Image();im.src=t.logo;im.alt="";ic.appendChild(im);}ic.classList.add("img");}
   else if(ic.classList.contains("img")){ic.classList.remove("img");ic.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8"/></svg>';}
 }
-function openSettings(){
-  const t=ST();
-  sheet({html:`<h3>ตั้งค่าเอกสารและป้าย</h3>
-    <h4>หน่วยงาน</h4>
+const SECT={brand:"แบรนด์และโลโก้",contact:"ช่องทางติดต่อ",line:"LINE OA",tag:"ข้อความบนป้ายทางการ",doc:"ใบเบิก–คืน"};
+function openSettings(sec){
+  const t=ST();if(typeof sec!=="string"||!SECT[sec])sec="";
+  sheet({html:`<h3>${sec?SECT[sec]:"ตั้งค่าเอกสารและป้าย"}</h3>
+    <div class="ssec" data-sec="brand"><h4>หน่วยงาน</h4>
     <label class="f">ชื่อบริษัท / ทีม<input type="text" id="sOrg" value="${esc(t.org)}" placeholder="เช่น Prem Studio"></label>
     <label class="f">ฝ่าย / บรรทัดรอง<input type="text" id="sDept" value="${esc(t.dept)}"></label>
     <label class="f">เบอร์ติดต่อ<input type="text" id="sPhone" value="${esc(t.phone)}" inputmode="tel"></label>
@@ -831,23 +844,29 @@ function openSettings(){
     <h4>สีประจำแบรนด์</h4>
     <div class="cpal" id="sAcc">${BRANDS.map(x=>`<button type="button" data-acc="${x}" style="background:${x}" aria-pressed="${x===(t.accent||BRANDS[0])}" aria-label="สี ${x}"></button>`).join("")}<label class="cpick-own" title="เลือกสีเอง"><input type="color" id="sAccIn" value="${esc(t.accent||BRANDS[0])}"></label></div>
     <p class="note">ใช้กับปุ่ม เมนู และหน้าที่ส่งให้คนนอก (ขอยืม จ้างงาน ลิงก์ทีม) โลโก้และชื่อบริษัทจะขึ้นแทนคำว่า Gear Check</p>
-    <h4>ช่องทางติดต่อ (แสดงในหน้าขอยืม)</h4>
+    </div><div class="ssec" data-sec="contact"><h4>ช่องทางติดต่อ (แสดงในหน้าขอยืม)</h4>
     <div id="sCts">${(Array.isArray(t.contacts)&&t.contacts.length?t.contacts:[{t:"โทร",v:t.phone||""}]).map(c=>ctRow(c)).join("")}</div>
     <datalist id="ctTypes"><option value="โทร"><option value="LINE"><option value="อีเมล"><option value="Facebook"><option value="Instagram"><option value="เว็บไซต์"><option value="ที่อยู่รับของ"></datalist>
     <button type="button" class="btn soft sm" id="sCtAdd" style="margin-top:6px">+ เพิ่มช่องทาง</button>
     <label class="f">ข้อความถึงคนยืม<input type="text" id="sCtNote" value="${esc(t.contactNote||"")}" placeholder="เช่น รับของได้ จ–ส 10:00–19:00"></label>
-    <h4>ข้อความบนป้ายทางการ</h4>
+    </div><div class="ssec" data-sec="line"><h4>แจ้งเตือน LINE</h4>
+    <label class="f">LINE OA Basic ID<input type="text" id="sLineOA" value="${esc(t.lineOA||"")}" placeholder="@123abcde" autocapitalize="off"></label>
+    <label class="f">จำกัดข้อความต่อเดือน<input type="number" id="sLineCap" value="${esc(t.lineCap||280)}" inputmode="numeric"></label>
+    <p class="note">แพ็กเกจฟรีส่งได้ 300 ข้อความ/เดือน ตั้งไว้ต่ำกว่าเล็กน้อย เกินแล้วระบบจะหยุดส่งจนถึงเดือนหน้า</p>
+    </div><div class="ssec" data-sec="tag"><h4>ข้อความบนป้ายทางการ</h4>
     <label class="f">หัวป้ายด้านขวา<input type="text" id="sHead" value="${esc(t.tagHead)}"></label>
     <label class="f">ท้ายป้าย (ใส่ {phone} แทนเบอร์)<input type="text" id="sFoot" value="${esc(t.tagFoot)}"></label>
     <label class="f">มุมขวาล่าง<input type="text" id="sNote" value="${esc(t.tagNote)}"></label>
-    <h4>ใบเบิก–คืน</h4>
+    </div><div class="ssec" data-sec="doc"><h4>ใบเบิก–คืน</h4>
     <label class="f">ชื่อเอกสาร<input type="text" id="sTitle" value="${esc(t.docTitle)}"></label>
     <label class="f">ชื่อรอง (อังกฤษ)<input type="text" id="sSub" value="${esc(t.docSub)}"></label>
     <label class="f">อักษรนำเลขที่เอกสาร<input type="text" id="sPre" value="${esc(t.docPrefix)}"></label>
     <div class="g2">${t.sig.map((v,k)=>`<label class="f">ผู้เซ็นช่อง ${k+1}<input type="text" id="sSig${k}" value="${esc(v)}"></label>`).join("")}</div>
     <div class="chk"><label><input type="checkbox" id="sCT" ${t.colTime?"checked":""}> แสดงเวลา</label><label><input type="checkbox" id="sCN" ${t.colNote?"checked":""}> ช่องหมายเหตุ</label><label><input type="checkbox" id="sCC" ${t.colCat?"checked":""}> แบ่งตามหมวด</label></div>
+    </div>
     <div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">บันทึกการตั้งค่า</button></div>`,
   bind:(el,close)=>{
+    if(sec)el.querySelectorAll(".ssec").forEach(x=>{x.hidden=x.dataset.sec!==sec;const h=x.querySelector("h4");if(h&&x.dataset.sec===sec&&x.dataset.sec!=="brand")h.hidden=true;});
     let logo=t.logo,accent=t.accent||"";
     const setAcc=x=>{accent=x;el.querySelectorAll("[data-acc]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.acc===x));el.querySelector("#sAccIn").value=x;document.documentElement.style.setProperty("--blue",x);};
     el.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>setAcc(b.dataset.acc));
@@ -861,13 +880,26 @@ function openSettings(){
     el.querySelector('[data-v="1"]').onclick=()=>{
       const v=id=>el.querySelector(id).value.trim();
       const contacts=[...el.querySelectorAll("#sCts .ctrow")].map(r=>({t:r.querySelector(".ctt").value.trim(),v:r.querySelector(".ctv").value.trim()})).filter(c=>c.v).slice(0,12);
-      setST({org:v("#sOrg"),dept:v("#sDept"),phone:v("#sPhone"),logo,tagHead:v("#sHead"),tagFoot:v("#sFoot"),tagNote:v("#sNote"),
+      setST({lineOA:v("#sLineOA").replace(/^@?/,v("#sLineOA")?"@":""),lineCap:Math.max(0,parseInt(v("#sLineCap"),10)||280),org:v("#sOrg"),dept:v("#sDept"),phone:v("#sPhone"),logo,tagHead:v("#sHead"),tagFoot:v("#sFoot"),tagNote:v("#sNote"),
         docTitle:v("#sTitle")||DEF.docTitle,docSub:v("#sSub"),docPrefix:v("#sPre")||"EQ",sig:[0,1,2,3].map(k=>v("#sSig"+k)||DEF.sig[k]),
         contacts,contactNote:v("#sCtNote"),accent,colTime:el.querySelector("#sCT").checked,colNote:el.querySelector("#sCN").checked,colCat:el.querySelector("#sCC").checked});
-      close();render();toast("บันทึกการตั้งค่าแล้ว");};
+      close();render();if(lineUI)lineUI.reload();toast("บันทึกการตั้งค่าแล้ว");};
   }});
 }
-$("#setBtn2").onclick=openSettings;$("#setBtn3").onclick=openSettings;
+document.addEventListener("click",e=>{const x=e.target.closest("[data-set],[data-go],[data-copy]");if(!x||x.closest(".sheet"))return;
+  if(x.dataset.set){openSettings(x.dataset.set);return;}
+  if(x.dataset.go){setTab(x.dataset.go);return;}
+  if(x.dataset.copy){const u=location.origin+location.pathname.replace(/\/[^/]*$/,"/")+x.dataset.copy;
+    const ok=()=>toast("คัดลอกลิงก์แล้ว ส่งให้ลูกค้าได้เลย");
+    (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(ok,()=>{if(navigator.share)navigator.share({url:u}).catch(()=>{});else toast(u);});}
+});
+const THK="gear-theme";
+function applyTheme(v){v=v||(()=>{try{return localStorage.getItem(THK)||"auto";}catch(e){return"auto";}})();
+  if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",v);
+  $$("#themeSeg [data-th]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.th===v));}
+$("#themeSeg").addEventListener("click",e=>{const b=e.target.closest("[data-th]");if(!b)return;try{localStorage.setItem(THK,b.dataset.th);}catch(err){}applyTheme(b.dataset.th);});
+applyTheme();
+$("#pCard").onclick=()=>askName(true);
 $$("#lStyle button").forEach(b=>b.onclick=()=>{setST({lblStyle:b.dataset.st});renderLabels();});
 $("#oCat").onchange=e=>{setST({showCat:e.target.checked});renderLabels();};
 $("#oFoot").onchange=e=>{setST({showFoot:e.target.checked});renderLabels();};
