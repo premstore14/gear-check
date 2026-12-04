@@ -162,7 +162,9 @@ $("#signOut").onclick=async()=>{if(await confirmSheet("ออกจากระ�
 /* ---------- helpers ---------- */
 const job=()=>S.jobs.find(j=>j.id===S.activeJob)||S.jobs[0];
 const jobItems=j=>j.itemIds?S.items.filter(i=>j.itemIds.includes(i.id)):S.items.slice();
-const byCode=c=>S.items.find(i=>norm(i.code)===norm(c));
+// รหัสรายชิ้น เช่น EQ-001-02 สแกนแล้วนับเป็นอุปกรณ์ EQ-001
+const byCode=c=>{const n=norm(c);return S.items.find(i=>norm(i.code)===n)||(/-\d{2,3}$/.test(n)?S.items.find(i=>norm(i.code)===n.replace(/-\d{2,3}$/,"")):undefined);};
+const unitCode=(code,k)=>code+"-"+String(k).padStart(2,"0");
 const cats=()=>Array.from(new Set(S.items.map(i=>i.cat||"อื่น ๆ"))).sort((a,b)=>a.localeCompare(b,"th"));
 const catColor=c=>{let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))>>>0;return TAPE[h%TAPE.length];};
 function nextCode(){let n=1;const u=new Set(S.items.map(i=>norm(i.code)));while(u.has("EQ-"+String(n).padStart(3,"0")))n++;return "EQ-"+String(n).padStart(3,"0");}
@@ -383,7 +385,7 @@ function labelHtml(i){
   const mark=lType==="qr"?`<img alt="QR ${esc(i.code)}" src="${qrData(i.code)}">`:barSvg(i.code);
   return `<div class="lab"><div class="hd"><span>${esc(c)}</span><i style="background:${catColor(c)}"></i></div><div class="bd">${mark}<b>${esc(i.name)}</b><small>${esc(i.code)}</small></div></div>`;
 }
-function labItems(){const c=$("#lCat").value,out=[];S.items.filter(i=>!c||(i.cat||"อื่น ๆ")===c).forEach(i=>{const q=Math.max(1,+i.qty||1);if(q>1)for(let k=1;k<=q;k++)out.push(Object.assign({},i,{id:i.id+"#"+k,baseId:i.id,unit:k,of:q}));else out.push(Object.assign({},i,{baseId:i.id,unit:1,of:1}));});return out;}
+function labItems(){const c=$("#lCat").value,out=[];S.items.filter(i=>!c||(i.cat||"อื่น ๆ")===c).forEach(i=>{const q=Math.max(1,+i.qty||1);if(q>1)for(let k=1;k<=q;k++)out.push(Object.assign({},i,{id:i.id+"#"+k,baseId:i.id,baseCode:i.code,code:unitCode(i.code,k),unit:k,of:q}));else out.push(Object.assign({},i,{baseId:i.id,baseCode:i.code,code:unitCode(i.code,1),unit:1,of:1}));});return out;}
 function renderLabels(){
   const sel=$("#lCat"),cur=sel.value;
   sel.innerHTML=`<option value="">ทุกหมวด</option>`+cats().map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
@@ -716,7 +718,7 @@ $("#labels").addEventListener("click",async e=>{
   const b=e.target.closest("[data-lid]");if(!b||b.classList.contains("busy"))return;
   const it=labItems().find(i=>i.id===b.dataset.lid);if(!it)return;
   b.classList.add("busy");
-  try{const z=getSz(),blob=await labelPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+(it.unit?"-"+it.unit:"")+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}
+  try{const z=getSz(),blob=await labelPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}
   catch(err){toast(err.message||"สร้างรูปไม่สำเร็จ");}
   b.classList.remove("busy");
 });
@@ -726,7 +728,7 @@ $("#labEach").onclick=async()=>{
   try{
     const list=[];
     for(let k=0;k<items.length;k++){const it=items[k];btn.textContent="สร้างรูป "+(k+1)+"/"+items.length;
-      list.push([(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+(it.unit?"-"+it.unit:"")+"_"+fname(it.name)+"_"+sizeTag(z)+".png",await labelPng(it,lType,z)]);}
+      list.push([(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",await labelPng(it,lType,z)]);}
     btn.textContent=txt;
     const r=await saveFiles(list);if(r==="ok")toast("บันทึก "+list.length+" รูป");
   }catch(err){toast("สร้างรูปไม่สำเร็จ");}
@@ -740,7 +742,7 @@ $("#labImg").onclick=async()=>{
     const zip=new JSZip(),used=new Set(),z=getSz();
     for(let k=0;k<items.length;k++){
       btn.textContent="กำลังสร้างรูป "+(k+1)+"/"+items.length;
-      const it=items[k];let n=(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+(it.unit?"-"+it.unit:"")+"_"+fname(it.name);while(used.has(n))n+="_";used.add(n);
+      const it=items[k];let n=(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name);while(used.has(n))n+="_";used.add(n);
       zip.file(n+".png",await labelPng(it,lType,z));
     }
     btn.textContent="กำลังรวมไฟล์…";
