@@ -383,15 +383,15 @@ function labelHtml(i){
   const mark=lType==="qr"?`<img alt="QR ${esc(i.code)}" src="${qrData(i.code)}">`:barSvg(i.code);
   return `<div class="lab"><div class="hd"><span>${esc(c)}</span><i style="background:${catColor(c)}"></i></div><div class="bd">${mark}<b>${esc(i.name)}</b><small>${esc(i.code)}</small></div></div>`;
 }
-function labItems(){const c=$("#lCat").value;return S.items.filter(i=>!c||(i.cat||"อื่น ๆ")===c);}
+function labItems(){const c=$("#lCat").value,out=[];S.items.filter(i=>!c||(i.cat||"อื่น ๆ")===c).forEach(i=>{const q=Math.max(1,+i.qty||1);if(q>1)for(let k=1;k<=q;k++)out.push(Object.assign({},i,{id:i.id+"#"+k,baseId:i.id,unit:k,of:q}));else out.push(i);});return out;}
 function renderLabels(){
   const sel=$("#lCat"),cur=sel.value;
   sel.innerHTML=`<option value="">ทุกหมวด</option>`+cats().map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
   $$("#lType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lt===lType));
   $$("#lTarget button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tg===lTarget));
   const st=ST();$$("#lStyle button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.st===st.lblStyle));
-  $("#formalOpts").hidden=!["formal","unique"].includes(st.lblStyle);$("#oCat").checked=st.showCat;$("#oFoot").checked=st.showFoot;
-  sizeUi();const z=getSz();const asImg=z.niim||["formal","unique"].includes(st.lblStyle);
+  $("#formalOpts").hidden=!["formal","unique","bold"].includes(st.lblStyle);$("#oCat").checked=st.showCat;$("#oFoot").checked=st.showFoot;
+  sizeUi();const z=getSz();const asImg=z.niim||["formal","unique","bold"].includes(st.lblStyle);
   const fz=formalSize(z),ar=asImg?(z.niim?z.wMM/z.hMM:fz.wMM/fz.hMM):1;
   const items=labItems(),w=$("#labels");
   w.className="labs"+(asImg?" nm"+(ar>2.2?" strip":""):(lType==="bar"?" bc":""));
@@ -564,7 +564,7 @@ function sizeUi(){
     $("#labHelp").textContent="แตะที่ป้ายด้านล่างเพื่อบันทึกเฉพาะป้ายนั้น รูปทุกแบบเป็น PNG 300 dpi ตามขนาดที่เลือก สั่งพิมพ์ที่สเกล 100% จะได้ขนาดจริง";
   }
 }
-let sizeT;const sizeChanged=()=>{sizeUi();if(lTarget==="niim"||["formal","unique"].includes(ST().lblStyle)){clearTimeout(sizeT);sizeT=setTimeout(renderLabels,300);}};
+let sizeT;const sizeChanged=()=>{sizeUi();if(lTarget==="niim"||["formal","unique","bold"].includes(ST().lblStyle)){clearTimeout(sizeT);sizeT=setTimeout(renderLabels,300);}};
 $("#lSize").addEventListener("change",sizeChanged);
 ["cW","cH"].forEach(id=>$("#"+id).addEventListener("input",sizeChanged));
 try{const pm=localStorage.getItem("gear-niim-model");if(pm&&NIIM[pm])$("#nModel").value=pm;}catch(e){}
@@ -657,6 +657,7 @@ async function niimbotPng(item,type,sz){
 }
 async function labelPng(item,type,sz){
   sz=sz||getSz();
+  if(ST().lblStyle==="bold")return window.GearBoldLabel(item,type,sz,ST());
   if(ST().lblStyle==="unique")return window.GearUniqueLabel(item,type,sz,ST());
   if(ST().lblStyle==="formal")return formalPng(item,type,sz);
   if(sz.niim)return niimbotPng(item,type,sz);
@@ -713,9 +714,9 @@ const sizeTag=z=>z.niim?"niimbot-"+z.wMM+"x"+z.hMM+"mm":(z.wMM/10)+"x"+(z.hMM?(z
 const fname=s=>String(s).replace(/[\\/:*?"<>|#%]+/g,"-").replace(/\s+/g,"_").slice(0,60);
 $("#labels").addEventListener("click",async e=>{
   const b=e.target.closest("[data-lid]");if(!b||b.classList.contains("busy"))return;
-  const it=S.items.find(i=>i.id===b.dataset.lid);if(!it)return;
+  const it=labItems().find(i=>i.id===b.dataset.lid);if(!it)return;
   b.classList.add("busy");
-  try{const z=getSz(),blob=await labelPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}
+  try{const z=getSz(),blob=await labelPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+(it.unit?"-"+it.unit:"")+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}
   catch(err){toast(err.message||"สร้างรูปไม่สำเร็จ");}
   b.classList.remove("busy");
 });
@@ -725,7 +726,7 @@ $("#labEach").onclick=async()=>{
   try{
     const list=[];
     for(let k=0;k<items.length;k++){const it=items[k];btn.textContent="สร้างรูป "+(k+1)+"/"+items.length;
-      list.push([(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",await labelPng(it,lType,z)]);}
+      list.push([(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+(it.unit?"-"+it.unit:"")+"_"+fname(it.name)+"_"+sizeTag(z)+".png",await labelPng(it,lType,z)]);}
     btn.textContent=txt;
     const r=await saveFiles(list);if(r==="ok")toast("บันทึก "+list.length+" รูป");
   }catch(err){toast("สร้างรูปไม่สำเร็จ");}
@@ -739,7 +740,7 @@ $("#labImg").onclick=async()=>{
     const zip=new JSZip(),used=new Set(),z=getSz();
     for(let k=0;k<items.length;k++){
       btn.textContent="กำลังสร้างรูป "+(k+1)+"/"+items.length;
-      const it=items[k];let n=(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name);while(used.has(n))n+="_";used.add(n);
+      const it=items[k];let n=(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+(it.unit?"-"+it.unit:"")+"_"+fname(it.name);while(used.has(n))n+="_";used.add(n);
       zip.file(n+".png",await labelPng(it,lType,z));
     }
     btn.textContent="กำลังรวมไฟล์…";
@@ -934,10 +935,10 @@ async function formalPng(item,type,sz){
     // header
     const hh=Math.round(H*.17);let x=pad;
     if(logo){const lh=Math.round(hh*.85),lw=Math.min(Math.round(logo.width*lh/logo.height),W*.3);ctx.drawImage(logo,pad,Math.round(pad*.6+(hh-lh)/2),lw,lh);x+=lw+pad*.6;}
-    const headR=t.tagHead||"";ctx.font=SF(hh*.42,700);const hrw=headR?ctx.measureText(headR).width:0;
+    const ubw=item.unit?Math.round(hh*1.05+pad*.5):0;const headR=t.tagHead||"";ctx.font=SF(hh*.42,700);const hrw=(headR?ctx.measureText(headR).width:0)+ubw;
     const os=fitText(ctx,org,W-x-pad-hrw-pad,hh*.68,s=>SF(s,800),8);
     const by=pad*.6+hh*.8;ctx.font=SF(os,800);ctx.fillText(org,x,by);
-    if(headR){ctx.font=SF(hh*.42,700);ctx.textAlign="right";ctx.fillText(headR,W-pad,by);ctx.textAlign="left";}
+    if(headR){ctx.font=SF(hh*.42,700);ctx.textAlign="right";ctx.fillText(headR,W-pad-ubw,by);ctx.textAlign="left";}
     const ry=pad*.6+hh+H*.01;rule(ry,Math.max(2,H*.014));
     // footer
     let fy=H;
@@ -972,6 +973,10 @@ async function formalPng(item,type,sz){
       if(ks){ctx.font=SF(ks,600);ctx.fillText("หมวด: "+cat,pad,y+ks*1.35);}
     }
   }
+  if(item.unit){// เลขชิ้น: กล่องดำมุมขวาบน
+    const bs=W/H>2.2?Math.round(H*.42):W/H>1.15?Math.round(H*.17*1.05):Math.round(W*.2),bx=W-bs-Math.round(pad*.5),by=Math.round(pad*.5),r=Math.round(bs*.18);
+    ctx.fillStyle="#000";ctx.beginPath();ctx.moveTo(bx+r,by);ctx.arcTo(bx+bs,by,bx+bs,by+bs,r);ctx.arcTo(bx+bs,by+bs,bx,by+bs,r);ctx.arcTo(bx,by+bs,bx,by,r);ctx.arcTo(bx,by,bx+bs,by,r);ctx.fill();
+    ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=MF(Math.round(bs*(String(item.unit).length>1?.55:.72)));ctx.fillText(String(item.unit),bx+bs/2,by+bs/2+bs*.04);ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.fillStyle="#000";}
   if(sz.niim){const im=ctx.getImageData(0,0,W,H),d=im.data;for(let k=0;k<d.length;k+=4){const v=(d[k]*299+d[k+1]*587+d[k+2]*114)/1000<150?0:255;d[k]=d[k+1]=d[k+2]=v;d[k+3]=255;}ctx.putImageData(im,0,0);}
   return await new Promise(r=>c.toBlob(r,"image/png"));
 }
