@@ -383,7 +383,7 @@ function labelHtml(i){
   const mark=lType==="qr"?`<img alt="QR ${esc(i.code)}" src="${qrData(i.code)}">`:barSvg(i.code);
   return `<div class="lab"><div class="hd"><span>${esc(c)}</span><i style="background:${catColor(c)}"></i></div><div class="bd">${mark}<b>${esc(i.name)}</b><small>${esc(i.code)}</small></div></div>`;
 }
-function labItems(){const c=$("#lCat").value,out=[];S.items.filter(i=>!c||(i.cat||"อื่น ๆ")===c).forEach(i=>{const q=Math.max(1,+i.qty||1);if(q>1)for(let k=1;k<=q;k++)out.push(Object.assign({},i,{id:i.id+"#"+k,baseId:i.id,unit:k,of:q}));else out.push(i);});return out;}
+function labItems(){const c=$("#lCat").value,out=[];S.items.filter(i=>!c||(i.cat||"อื่น ๆ")===c).forEach(i=>{const q=Math.max(1,+i.qty||1);if(q>1)for(let k=1;k<=q;k++)out.push(Object.assign({},i,{id:i.id+"#"+k,baseId:i.id,unit:k,of:q}));else out.push(Object.assign({},i,{baseId:i.id,unit:1,of:1}));});return out;}
 function renderLabels(){
   const sel=$("#lCat"),cur=sel.value;
   sel.innerHTML=`<option value="">ทุกหมวด</option>`+cats().map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");

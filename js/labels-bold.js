@@ -45,7 +45,7 @@ function mk(style){return async function(item,type,sz,st){
       const fh=st.showFoot?u*.11:0;mark(ip,y,W-ip*2,H-y-ip-fh);if(fh){box(m,H-ip-fh,W-m*2,lw);T(st.phone?"ติดต่อ "+st.phone:"ทรัพย์สินของ "+org,W/2,H-ip-fh+gap*.5,W-ip*2,u*.055,{w:600,align:"center"});}}
   }else{
     // Bold v3: ชื่ออุปกรณ์ใหญ่สุด (ตัดขึ้นบรรทัดได้ 2 บรรทัด) > รหัส > โค้ดสแกน
-    const multi=item.of>1,sb=Math.round(((wide||tiny)?Math.min(H*.2,W*.09):W*.14)*(multi?1.35:1));box(0,0,sb,H);
+    const multi=item.unit!=null,sb=Math.round(((wide||tiny)?Math.min(H*.2,W*.09):W*.14)*(multi?1.35:1));box(0,0,sb,H);
     if(multi){g.save();g.fillStyle="#fff";g.translate(sb/2,H/2);g.rotate(-Math.PI/2);g.textBaseline="middle";T(String(item.unit),0,0,H-p*2,sb*.9,{mono:1,align:"center"});g.restore();g.textBaseline="top";g.fillStyle="#000";}
     else{g.save();g.fillStyle="#fff";g.translate(sb/2,H/2);g.rotate(-Math.PI/2);g.textBaseline="middle";
     T(((st.showCat?item.cat:org)||"").toUpperCase(),0,0,H-p*2,sb*.66,{align:"center"});g.restore();g.textBaseline="top";}
