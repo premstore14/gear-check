@@ -183,3 +183,4 @@ body.pub{font-size:16px;padding-bottom:calc(84px + env(safe-area-inset-bottom,0p
 .kit.on .ck{background:var(--blue);box-shadow:none}.kit.on .ck svg{opacity:1}
 .klabel{font-size:13px;font-weight:600;color:var(--label2);margin:0 2px 8px}
 .psep{flex-basis:100%;height:0}
+.gall{display:flex;gap:8px;align-items:center;margin:-2px 0 12px}.gall button{border:0;background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue);font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:99px;cursor:pointer}.gall button+button{background:var(--fill);color:var(--label)}

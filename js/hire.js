@@ -44,7 +44,7 @@ function renderGear(F,T,ok){
     $("#gItems").innerHTML=list.length?`<div class="tiles">${list.map(i=>{const Q=gQty(i.id),fr=ok?gFree(i.id,F,T):Q,on=gsel.has(i.id),n=gsel.get(i.id)||1,short=ok&&fr<(on?n:1);
       return `<div role="button" tabindex="0" class="tile${on?" on":""}${short?" busy":""}" data-gi="${esc(i.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><b>${esc(i.name)}</b><span class="cat">${esc(i.cat||"อื่น ๆ")} · <code>${esc(i.code)}</code></span>${on&&Q>1?`<span class="step-q"><button type="button" data-gd="${esc(i.id)}" ${n<=1?"disabled":""}>−</button><b>${n}</b><button type="button" data-gu="${esc(i.id)}" ${n>=Q?"disabled":""}>+</button></span>`:""}<span class="st">${short?(fr>0?"ว่างแค่ "+fr+" ชิ้น":"ไม่ว่าง"):(Q>1?"ว่าง "+fr+"/"+Q+" ชิ้น":"ว่าง")}</span></div>`;}).join("")}</div>`:`<div class="empty"><p>ไม่พบอุปกรณ์ที่ค้นหา</p></div>`;
   }
-  $("#gCount").textContent=gsel.size?"เลือก "+gN()+" ชิ้น":"";
+  $("#gAll").textContent=gcat?"เลือกทั้งหมดในหมวด "+gcat:"เลือกทั้งหมด";$("#gCount").textContent=gsel.size?"เลือก "+gN()+" ชิ้น":"";
   $("#st4").classList.toggle("ok",gsel.size>0);
 }
 const busyOf=(id,a,b)=>CAT.busy.find(x=>x.c===id&&a<x.b&&x.a<b);
@@ -145,6 +145,10 @@ $("#gItems").addEventListener("click",e=>{const u=e.target.closest("[data-gu]"),
   const t=e.target.closest("[data-gi]");if(t){const id=t.dataset.gi;gsel.has(id)?gsel.delete(id):gsel.set(id,1);render();}});
 $("#gCats").addEventListener("click",e=>{const b=e.target.closest("[data-gc]");if(!b)return;gcat=b.dataset.gc;render();});
 $("#gSearch").addEventListener("input",render);
+// เลือกทั้งหมด: เฉพาะที่เห็นอยู่ (ตามหมวด/คำค้น) และว่างในช่วงเวลาที่เลือก
+const gVisible=()=>{const q=v("#gSearch").toLowerCase();return GC.items.filter(i=>(!gcat||(i.cat||"อื่น ๆ")===gcat)&&(!q||i.name.toLowerCase().includes(q)||String(i.code).toLowerCase().includes(q)||String(i.cat).toLowerCase().includes(q)));};
+$("#gAll").onclick=()=>{const[F,T]=rng(),ok=isFinite(F)&&isFinite(T)&&T>F;let n=0,skip=0;gVisible().forEach(i=>{const fr=ok?gFree(i.id,F,T):gQty(i.id);if(fr>0){gsel.set(i.id,Math.max(gsel.get(i.id)||0,fr));n++;}else skip++;});render();toast("เลือก "+n+" รายการ"+(skip?" · ข้าม "+skip+" รายการที่ไม่ว่าง":""));};
+$("#gClr").onclick=()=>{gVisible().forEach(i=>gsel.delete(i.id));render();};
 $("#bCats").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;posF=b.dataset.c;render();});
 $("#bPref").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;pref=b.dataset.v;render();});
 $("#bPre").addEventListener("click",e=>{const qb=e.target.closest("[data-q]");if(qb){const q=qb.dataset.q,F=v("#bFrom")||t0;
