@@ -422,10 +422,12 @@ function renderLabels(){
 let prevTok=0;
 $$("#lType button").forEach(b=>b.onclick=()=>{lType=b.dataset.lt;renderLabels();});
 function render(){applyBrand();renderHeader();renderRecent();updateAlerts();if(tab==="list")renderList();if(tab==="gear")renderGear();if(tab==="labels")renderLabels();if(tab==="cal")renderCal();if(tab==="crew")renderCrew();const mg=$("#mtGear");if(mg)mg.textContent=S.items.length+" รายการ";}
+function movePill(t){const pl=$("nav.tabs .pill"),b=$(`nav.tabs button[data-tab="${t}"]`);if(!pl||!b||!b.offsetParent){if(pl)pl.style.opacity=0;return;}pl.style.opacity=1;pl.style.transform=`translateY(${b.offsetTop}px)`;}
+addEventListener("resize",()=>movePill(tab));
 function setTab(t){
   tab=t;["scan","list","gear","labels","cal","crew","settings","menu"].forEach(x=>$("#tab-"+x).hidden=x!==t);
   const nt=(t==="gear"||t==="labels"||t==="settings")&&matchMedia("(max-width:999px)").matches?"menu":t;
-  $$("nav.tabs button").forEach(b=>b.dataset.tab===nt?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  movePill(nt);$$("nav.tabs button").forEach(b=>b.dataset.tab===nt?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   $("#jobbar").hidden=t==="settings"||t==="menu"||t==="gear"||t==="labels"||t==="cal"||t==="crew"||t==="borrow";
   if(t!=="scan"&&liveOn)stopLive();
   if(t!=="list")picking=false;
