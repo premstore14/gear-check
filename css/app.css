@@ -715,7 +715,7 @@ nav.tabs .kbd{display:none}
 .lnu>i b.hot{background:var(--orange)}
 .lnu small{font-size:12px;color:var(--label3)}
 /* desktop: center content in the space beside the sidebar */
-@media (min-width:1000px){.wrap{max-width:1240px;margin-left:calc(var(--sw) + max(0px,(100vw - var(--sw) - 1240px)/2));margin-right:auto}}
+@media (min-width:1000px){:root{--cw:1280px;--off:max(0px,(100vw - var(--sw) - var(--cw)) / 2)}.wrap{max-width:var(--cw);margin-left:calc(var(--sw) + var(--off));margin-right:auto}nav.tabs{left:calc(12px + var(--off))}.toast{left:calc(50% + var(--sw) / 2)}}
 /* ---------- menu + settings ---------- */
 nav.tabs{grid-template-columns:repeat(5,1fr)}
 nav.tabs .dk{display:none}
