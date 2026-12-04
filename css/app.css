@@ -677,3 +677,5 @@ nav.tabs .kbd{display:none}
 .wbox .pk-btn{background:var(--card)}
 .dtv .pk-btn{background:var(--fill);min-height:34px;padding:6px 10px;font-size:15px}
 
+.ckall{display:flex;gap:6px}
+.tk.ckr.on .box{background:var(--blue);box-shadow:none}.tk.ckr.on .box svg{opacity:1}.tk.ckr:not(.on) .t b{color:var(--label2)}

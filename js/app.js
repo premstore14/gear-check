@@ -1323,6 +1323,7 @@ async function loanDetail(l){
     ${sig?`<div class="gh">ลายเซ็นผู้ยืม</div><div class="sigimg"><img src="${sig}" alt="ลายเซ็น"></div>`:""}
     <div id="ldSig"></div>
     <div class="acts">${["approved","out"].includes(l.status)?`<button class="btn soft" data-a="ext">ขยายเวลา</button>`:""}${l.status==="approved"?`<button class="btn tape" data-a="out">ส่งมอบของแล้ว</button>`:""}${l.status==="out"?`<button class="btn tape" data-a="ret">รับคืนแล้ว</button>`:""}</div>
+    <button class="btn soft wide" data-a="ck" style="margin-top:10px">สร้างเช็กลิสต์จากรายการนี้</button>
     <div class="acts"><button class="btn danger sm admin-only" data-a="del">ลบรายการนี้</button><button class="btn soft sm" data-a="close">ปิด</button></div>`,
   bind:(el,close)=>{
     let pad=null;
@@ -1330,6 +1331,7 @@ async function loanDetail(l){
     el.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{
       const a=b.dataset.a;l=loans().find(x=>x.id===l.id)||l;
       if(a==="close"){close();return;}
+      if(a==="ck"){close();jobFromLoan(l);return;}
       if(a==="ext"){close();extendLoan(l);return;}
       if(a==="out"){l.status="out";l.outAt=Date.now();const s=!!(pad&&pad.has());if(s){l.hasSig=true;await saveSig(l.id,pad.png());}logE(l,"out",{sig:s});syncReq(l);}
       if(a==="ret"){l.status="returned";l.returnedOn=today();l.returnedAt=Date.now();logE(l,"ret");syncReq(l);}
@@ -1592,7 +1594,7 @@ function cjDetail(j){
   if(!j)return;const t=cjTeam(j.id);const[a,b]=cjSpan(j);
   sheet({wide:true,html:`<h3>${esc(j.title)}</h3>
     <div class="kv"><div><span>วันเวลา</span><b>${tSpan(a,b)}</b></div>${j.client?`<div><span>ลูกค้า</span><b>${esc(j.client)}</b></div>`:""}${(j.place||(j.sheet||{}).map)?`<div><span>สถานที่</span><b>${esc(j.place||"")} ${mapLink(j.place,(j.sheet||{}).map)?`<a href="${esc(mapLink(j.place,(j.sheet||{}).map))}" target="_blank" rel="noopener">📍 แผนที่</a>`:""}</b></div>`:""}<div><span>สถานะ</span><b>${j.status==="tentative"?"เผื่อไว้":j.status==="cancelled"?"ยกเลิก":"ยืนยันแล้ว"}${j.source==="hire"?" · จากคำขอจ้าง":""}</b></div>${j.note?`<div><span>โน้ต</span><b>${esc(j.note)}</b></div>`:""}</div>
-    ${Object.keys(j.items||{}).length?`<div class="gh"><span>อุปกรณ์ ${Object.keys(j.items).length} รายการ</span></div><div class="ilist">${Object.entries(j.items).map(([id,n])=>{const it=S.items.find(i=>i.id===id);return it?`<div><span>${esc(it.name)}${+n>1?" ×"+n:""}</span><code>${esc(it.code)}</code></div>`:"";}).join("")}</div><button class="btn soft wide" data-a="ck" style="margin-top:8px">สร้างเช็กลิสต์ออกกองจากงานนี้</button>`:""}
+    ${Object.keys(j.items||{}).length?`<div class="gh"><span>อุปกรณ์ ${Object.keys(j.items).length} รายการ</span></div><div class="ilist">${Object.entries(j.items).map(([id,n])=>{const it=S.items.find(i=>i.id===id);return it?`<div><span>${esc(it.name)}${+n>1?" ×"+n:""}</span><code>${esc(it.code)}</code></div>`:"";}).join("")}</div>`:""}<button class="btn soft wide" data-a="ck" style="margin-top:8px">สร้างเช็กลิสต์ออกกองจากงานนี้</button>
     <div id="progBox">${progHtml(j)}</div>
     <div class="gh">ทีมงาน ${t.length} คน</div>
     <div class="agenda">${t.map(x=>{const c=crewById(x.crew_id);if(!c)return "";const s=ASG[x.status];return `<div class="ag static"><i class="stripe" style="background:${esc(c.color)}"></i><span class="t"><b>${esc(c.name)}</b><small>${esc(c.position||"")} · ${WF.labels[x.department||"both"]}${x.reason?" · "+esc(x.reason):""}</small></span><span class="pill ${s[1]}">${s[0]}</span><button class="btn soft sm" data-send="${c.id}">ส่ง</button></div>`;}).join("")||`<div class="ag static"><span class="t"><small>ยังไม่ได้มอบหมายใคร</small></span></div>`}</div>
@@ -1672,7 +1674,7 @@ function gearPicker(box,sel,opt){
     const sp=opt.span?opt.span():null;
     const kits=opt.kits!==false?(CR.kits||[]):[];
     const chosen=[...sel.keys()].filter(id=>S.items.some(i=>i.id===id));
-    const list=S.items.filter(i=>!q||i.name.toLowerCase().includes(q)||String(i.code).toLowerCase().includes(q)).slice(0,q?60:40);
+    const list=S.items.filter(i=>!(opt.hide&&opt.hide.has(i.id))).filter(i=>!q||i.name.toLowerCase().includes(q)||String(i.code).toLowerCase().includes(q)).slice(0,q?60:40);
     const row=(i,on)=>{const n=sel.get(i.id)||1,Q=qtyOf(i.id),c=sp?conflicts(i.id,sp[0],sp[1],null,opt.skip):[];
       return `<div class="gp-r${on?" on":""}" data-gi="${i.id}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><small>${esc(i.code)}${Q>1?" · มี "+Q:""}${c.length?` · <em>ติด: ${esc(c[0])}</em>`:""}</small></span>${on&&Q>1?`<span class="gp-q"><button type="button" data-gd="${i.id}">−</button><b>${n}</b><button type="button" data-gu="${i.id}">+</button></span>`:""}</div>`;};
     box.innerHTML=(kits.length?`<div class="gp-kits">${kits.map(k=>`<button type="button" data-gk="${k.id}">+ ${esc(k.name)}</button>`).join("")}</div>`:"")+
@@ -1716,12 +1718,32 @@ function kitEdit(k){
       close();toast("บันทึกชุดแล้ว");loadCrew();};
   }});
 }
-function jobFromCrew(j){
-  const ids=Object.keys(j.items||{}).filter(id=>S.items.some(i=>i.id===id));
-  if(!ids.length){toast("งานนี้ยังไม่มีอุปกรณ์");return;}
-  const nj={id:uid(),name:j.title,created:Date.now(),itemIds:ids,day:j.day,dayEnd:j.day_end||"",callT:j.start_time,wrapT:j.end_time,meta:{place:j.place||"",owner:j.client||""},out:{},in:{}};
-  S.jobs.unshift(nj);S.activeJob=nj.id;save();setTab("list");toast("สร้างเช็กลิสต์ "+j.title+" แล้ว");
+// สร้างเช็กลิสต์ออกกองจากอุปกรณ์ที่ลูกค้า/งานเลือกไว้: เพิ่มทั้งหมด หรือเลือกรายชิ้น และเพิ่มของอื่นได้
+function checklistFrom(src){
+  const req=new Map(Object.entries(src.items||{}).filter(([id])=>S.items.some(i=>i.id===id)).map(([id,n])=>[id,+n||1]));
+  const sel=new Map(req);
+  sheet({wide:true,html:`<h3>สร้างเช็กลิสต์ออกกอง</h3><p>${esc(src.title)}${src.who?" · "+esc(src.who):""} · ${src.span||""}</p>
+    ${req.size?`<div class="gh"><span>อุปกรณ์ที่ขอ ${req.size} รายการ</span><span class="ckall"><button type="button" class="btn soft sm" data-all>เพิ่มทั้งหมด</button><button type="button" class="btn soft sm" data-none>ล้าง</button></span></div>
+    <div class="tl" id="ckReq"></div>`:`<p class="note">ยังไม่มีอุปกรณ์ที่ขอ เลือกจากคลังด้านล่างได้</p>`}
+    <div class="gh"><span>เพิ่มอุปกรณ์อื่นจากคลัง</span></div><div class="gp" id="ckMore"></div>
+    <div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">สร้างเช็กลิสต์ (<span id="ckN">0</span>)</button></div>`,
+  bind:(el,close)=>{
+    const more=new Map();
+    const draw=()=>{const r=el.querySelector("#ckReq");if(r)r.innerHTML=[...req].map(([id,n])=>{const it=S.items.find(i=>i.id===id),on=sel.has(id);return `<div class="tk ckr${on?" on":""}"><button type="button" class="box" data-ck="${id}" aria-pressed="${on}">${CHECK}</button><span class="t"><b>${esc(it.name)}${n>1?" ×"+n:""}</b><small>${esc(it.code)} · ${esc(it.cat||"")}</small></span></div>`;}).join("");
+      el.querySelector("#ckN").textContent=new Set([...sel.keys(),...more.keys()]).size;};
+    const r=el.querySelector("#ckReq");if(r)r.addEventListener("click",e=>{const b=e.target.closest("[data-ck]");if(!b)return;const id=b.dataset.ck;sel.has(id)?sel.delete(id):sel.set(id,req.get(id));draw();});
+    const all=el.querySelector("[data-all]");if(all)all.onclick=()=>{req.forEach((n,id)=>sel.set(id,n));draw();};
+    const none=el.querySelector("[data-none]");if(none)none.onclick=()=>{sel.clear();draw();};
+    gearPicker(el.querySelector("#ckMore"),more,{hide:new Set(req.keys())});el.querySelector("#ckMore").addEventListener("click",()=>setTimeout(draw,0));
+    draw();
+    el.querySelector('[data-v="0"]').onclick=()=>close();
+    el.querySelector('[data-v="1"]').onclick=()=>{const ids=[...new Set([...sel.keys(),...more.keys()])];if(!ids.length){toast("เลือกอุปกรณ์อย่างน้อย 1 ชิ้น");return;}
+      const nj={id:uid(),name:src.title,created:Date.now(),itemIds:ids,day:src.day||"",dayEnd:src.dayEnd||"",callT:src.callT||"",wrapT:src.wrapT||"",meta:{place:src.place||"",owner:src.who||""},out:{},in:{}};
+      S.jobs.unshift(nj);S.activeJob=nj.id;save();close();setTab("list");toast("สร้างเช็กลิสต์ "+src.title+" · "+ids.length+" รายการ");};
+  }});
 }
+function jobFromCrew(j){const[a,b]=cjSpan(j);checklistFrom({title:j.title,who:j.client,items:j.items||{},day:j.day,dayEnd:j.day_end||"",callT:j.start_time,wrapT:j.end_time,place:j.place,span:tSpan(a,b)});}
+function jobFromLoan(l){const m={};(l.items||[]).forEach(id=>m[id]=+((l.qty||{})[id])||1);checklistFrom({title:"ยืม · "+l.name,who:l.name,items:m,day:l.from,dayEnd:l.to,callT:l.fromT,wrapT:l.toT,span:tSpan(lFrom(l),lTo(l))});}
 $("#kitAdd").onclick=()=>kitEdit(null);
 $("#kitList").addEventListener("click",e=>{const b=e.target.closest("[data-kit]");if(b)kitEdit((CR.kits||[]).find(k=>k.id===b.dataset.kit));});
 
