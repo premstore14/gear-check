@@ -780,3 +780,35 @@ nav.tabs .pill{display:none}
   nav.tabs button[data-tab="settings"]{margin-top:auto}
   .wrap{margin-left:calc(var(--sw) + var(--off))}
 }
+/* rail v2: no expanding overlay — labels pop as tooltips */
+@media (min-width:1000px){
+  nav.tabs{overflow:visible}
+  nav.tabs:hover,nav.tabs:focus-within{width:68px;box-shadow:var(--lift)}
+  nav.tabs .brand span{display:none}
+  nav.tabs button>.lb{position:absolute;left:calc(100% + 14px);top:50%;opacity:0;transform:translate(-6px,-50%) scale(.96);pointer-events:none;
+    background:var(--card2);color:var(--label);font-size:13px;font-weight:600;padding:6px 11px;border-radius:9px;white-space:nowrap;
+    box-shadow:0 8px 24px rgba(0,0,0,.25),0 0 0 .5px var(--sep);transition:opacity .15s,transform .2s cubic-bezier(.3,1.4,.5,1);transition-delay:0s}
+  nav.tabs:hover button>.lb,nav.tabs:focus-within button>.lb{opacity:0;transform:translate(-6px,-50%) scale(.96)}
+  nav.tabs button:hover>.lb,nav.tabs button:focus-visible>.lb{opacity:1;transform:translate(0,-50%);transition-delay:.05s}
+  nav.tabs button{justify-content:center;padding:0}
+}
+/* ---------- desktop: top bar (final) ---------- */
+@media (min-width:1000px){
+  :root{--sw:0px}
+  nav.tabs{top:14px;bottom:auto;left:50%;transform:translateX(-50%);width:min(calc(100vw - 48px),var(--cw));height:62px;
+    flex-direction:row;align-items:center;gap:2px;padding:0 10px 0 12px;border-radius:20px;overflow:visible;
+    background:color-mix(in srgb,var(--card) 72%,transparent);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
+  nav.tabs:hover,nav.tabs:focus-within{width:min(calc(100vw - 48px),var(--cw));box-shadow:var(--lift)}
+  nav.tabs .brand{padding:0 16px 0 0;margin-right:8px;border-right:.5px solid var(--sep);height:34px}
+  nav.tabs .brand i{width:36px;height:36px;border-radius:11px}
+  nav.tabs .brand span{display:block;opacity:1;transform:none}
+  nav.tabs button{height:42px;width:auto;padding:0 16px;gap:8px;justify-content:center;font-size:15px}
+  nav.tabs button svg{width:19px;height:19px}
+  nav.tabs button>.lb,nav.tabs:hover button>.lb,nav.tabs:focus-within button>.lb,nav.tabs button:hover>.lb{position:static;opacity:1;transform:none;background:none;box-shadow:none;padding:0;font-size:15px;font-weight:inherit;color:inherit;pointer-events:auto}
+  nav.tabs .pill{left:0;right:auto;top:10px;height:42px;width:var(--pw,90px);transition:transform .42s cubic-bezier(.3,1.35,.5,1),width .42s cubic-bezier(.3,1.35,.5,1)}
+  nav.tabs button[data-tab="settings"]{margin:0 0 0 auto;order:0}
+  nav.tabs .badge{position:static;margin-left:2px}
+  .wrap{margin:0 auto;max-width:var(--cw);padding-top:96px}
+  .jobbar{top:88px}
+  .scrim{z-index:40}
+}

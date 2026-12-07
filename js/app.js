@@ -422,7 +422,7 @@ function renderLabels(){
 let prevTok=0;
 $$("#lType button").forEach(b=>b.onclick=()=>{lType=b.dataset.lt;renderLabels();});
 function render(){applyBrand();renderHeader();renderRecent();updateAlerts();if(tab==="list")renderList();if(tab==="gear")renderGear();if(tab==="labels")renderLabels();if(tab==="cal")renderCal();if(tab==="crew")renderCrew();const mg=$("#mtGear");if(mg)mg.textContent=S.items.length+" รายการ";}
-function movePill(t){const pl=$("nav.tabs .pill"),b=$(`nav.tabs button[data-tab="${t}"]`);if(!pl||!b||!b.offsetParent){if(pl)pl.style.opacity=0;return;}pl.style.opacity=1;pl.style.transform=`translateY(${b.offsetTop}px)`;}
+function movePill(t){const pl=$("nav.tabs .pill"),b=$(`nav.tabs button[data-tab="${t}"]`);if(!pl||!b||!b.offsetParent){if(pl)pl.style.opacity=0;return;}pl.style.opacity=1;const top=matchMedia("(min-width:1000px)").matches;pl.style.setProperty("--pw",b.offsetWidth+"px");pl.style.transform=top?`translateX(${b.offsetLeft}px)`:`translateY(${b.offsetTop}px)`;}
 addEventListener("resize",()=>movePill(tab));
 function setTab(t){
   tab=t;["scan","list","gear","labels","cal","crew","settings","menu"].forEach(x=>$("#tab-"+x).hidden=x!==t);
