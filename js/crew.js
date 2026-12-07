@@ -36,7 +36,7 @@ function card(j){
     <div class="bd"><span class="tag ${st[1]}">${st[0]}</span>${j.jstatus==="tentative"?`<span class="tag tent">เผื่อไว้</span>`:""}
       <h3>${esc(j.title)}</h3><div class="wf-scope">${WF.typeName(j)} · ${WF.labels[j.department||"both"]}</div>
       ${j.mycall?`<div class="mycall">เวลาเรียกของคุณ <b>${esc(j.mycall)}</b></div>`:""}
-      <div class="meta"><span>${IC.clock}${tSpan(a,e)} · ${durTxt(e-a)}</span>${(j.place||(j.sheet||{}).map)?`<span>${IC.pin}<a href="${esc(mapLink(j.place,(j.sheet||{}).map))}" target="_blank" rel="noopener">${esc(j.place||"เปิดแผนที่")}</a></span>`:""}${j.client?`<span>${IC.user}${esc(j.client)}</span>`:""}</div>
+      <div class="meta"><span>${IC.clock}${tSpan(a,e)} · ${durTxt(e-a)}</span>${(j.place||(j.sheet||{}).map)?`<span>${IC.pin}<a href="${esc(mapLink(j.place,(j.sheet||{}).map))}" target="_blank" rel="noopener">${esc(j.place||"เปิดแผนที่")}</a></span>`:""}${j.client?`<span>${IC.user}${esc(j.client)}</span>`:""}${window.gcalAdd&&j.status!=="cancelled"?`<span><a class="gcal" href="${esc(gcalAdd(j.title,a,e,j.place,location.href))}" target="_blank" rel="noopener">+ Google Calendar</a></span>`:""}</div>
       ${j.note?`<div class="note">${esc(j.note)}</div>`:""}
       ${j.jstatus!=="cancelled"?`<button class="cs-btn" data-cs="${esc(j.id)}">${openCS===j.id?"ซ่อน Call Sheet":"เปิด Call Sheet · แผนที่ · ตารางเวลา"}</button>`:""}
       ${openCS===j.id?csView(j):""}
@@ -111,6 +111,7 @@ async function load(){
   const first=!ME;ME=data;
   if(first){const L=lists();if(!L.pending.length)view="up";}
   render();
+  if(first&&window.CalCard)window.CalCard($("#mCal"),{toast,sub:"งานของคุณขึ้นใน Google Calendar เอง อัปเดตอัตโนมัติ",url:async()=>window.CAL_FN+"?c="+TOKEN+".ics"});
   if(first&&window.LineCard)window.LineCard($("#mLine"),{toast,pitch:"รู้ทันทีเมื่อมีงานใหม่ งานเปลี่ยน หรือใกล้เวลาคอล",
     topics:[["new_job","งานใหม่เข้า","กดรับหรือปฏิเสธได้จากลิงก์"],["change","งานเปลี่ยนหรือยกเลิก","วัน เวลา หรือสถานที่เปลี่ยน"],["remind","เตือนก่อนคอล","ล่วงหน้า 12 ชม. พร้อมแผนที่"],["task","งานย่อยใกล้ครบกำหนด","แจ้งก่อน 1 วัน"]],
     status:async()=>{const{data,error}=await sb.rpc("line_crew_status",{p_token:TOKEN});if(error)throw error;return data;},

@@ -812,3 +812,11 @@ nav.tabs .pill{display:none}
   .jobbar{top:88px}
   .scrim{z-index:40}
 }
+.clc{background:var(--card);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);border:.5px solid var(--sep)}
+.lnl.cal{background:#4285F4}
+.lnbtn.gc{background:#4285F4}
+.clr{display:flex;gap:8px;flex-wrap:wrap}
+.clr a,.clr button{flex:1;min-width:0;border:0;border-radius:10px;background:var(--fill);color:var(--blue);font-size:14px;font-weight:600;padding:10px 8px;text-align:center;text-decoration:none;white-space:nowrap}
+.clr [data-rs]{color:var(--label2)}
+.gcal{display:inline-flex;align-items:center;gap:5px;color:#4285F4!important;font-weight:600;text-decoration:none}
+.gcal svg{width:14px;height:14px}

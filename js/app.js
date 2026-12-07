@@ -125,6 +125,8 @@ let lineUI=null;
 function paintMe(){const n=ME_NAME||ME_EMAIL||"?";$("#pAv").textContent=$("#mAv").textContent=n.slice(0,2);$("#mNm").textContent=ME_NAME||"ยังไม่ได้ตั้งชื่อ";}
 function initLine(){
   if(ROLE==="admin"){const u=location.origin+location.pathname.replace(/\/[^/]*$/,"");if(ST().siteUrl!==u){setST({siteUrl:u});}}
+  if(!window._calUI&&window.CalCard){window._calUI=1;window.CalCard($("#calCard"),{toast,reset:async()=>{const{data,error}=await sb.rpc("cal_me_token",{p_reset:true});if(error)throw error;return data;},sub:"งานทีมทั้งหมด + วันรับ/คืนของยืม ขึ้นในปฏิทินของคุณ",
+    url:async()=>{const{data,error}=await sb.rpc("cal_me_token");if(error)throw error;return window.CAL_FN+"?u="+data+".ics";}});}
   if(lineUI){lineUI.reload();return;}if(!window.LineCard)return;
   const topics=[["request","คำขอยืมใหม่","จากหน้าขอยืม"],["hire","คำขอจ้างใหม่","จากหน้าจ้างทีม"],["respond","ทีมรับหรือปฏิเสธงาน",""],["overdue","ของเลยกำหนดคืน","สรุปวันละครั้ง 09:00"],["morning","สรุปงานเช้า","ทุกวัน 08:00"]];
   lineUI=window.LineCard($("#lineCard"),{toast,admin:ROLE==="admin",topics,pitch:"คำขอใหม่ ทีมตอบรับ ของเลยกำหนด เด้งเข้า LINE",
