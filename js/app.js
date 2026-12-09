@@ -1571,8 +1571,11 @@ function cjEdit(j,pre){
     <div class="gh"><span>อุปกรณ์ที่ใช้ในงานนี้</span><span>กดชุดเพื่อเพิ่มทั้งชุด</span></div><div class="gp" id="jGear"></div>
     <label class="f">โน้ตถึงทีม<textarea id="jN" style="min-height:70px">${esc(j.note)}</textarea></label>
     <details class="csd" ${(j.sheet&&Object.keys(j.sheet).length)?"open":""}><summary>Call Sheet · หมุดแผนที่ · ตารางเวลา</summary>
-      <label class="f">หมุด Google Maps<span class="row" style="gap:6px"><input type="text" id="jM" value="${esc((j.sheet||{}).map||"")}" placeholder="วางลิงก์ Google Maps หรือพิกัด เช่น 13.7563,100.5018"><a class="btn soft sm" id="jMfind" target="_blank" rel="noopener">หาในแผนที่</a></span></label>
-      <div class="mapprev" id="jMprev"></div>
+      <label class="f">📍 ปักหมุดสถานที่<span class="row" style="gap:6px"><input type="text" id="jGeo" placeholder="ค้นหาชื่อสถานที่ หรือวางลิงก์ Google Maps"><button type="button" class="btn soft sm" id="jGeoGo">ค้นหา</button></span></label>
+      <div class="geo-res" id="jGeoRes"></div>
+      <div class="lmap" id="jLmap"><p class="note">ค้นหาหรือวางลิงก์ แล้วลากหมุดปรับตำแหน่งได้</p></div>
+      <input type="hidden" id="jM" value="${esc((j.sheet||{}).map||"")}">
+      <div class="site" id="jSite"></div>
       <div class="g2"><label class="f">ที่จอดรถ<input type="text" id="jPk" value="${esc((j.sheet||{}).parking||"")}"></label><label class="f">โรงพยาบาลใกล้สุด<input type="text" id="jH" value="${esc((j.sheet||{}).hospital||"")}"></label></div>
       <label class="f">การแต่งกาย / สิ่งที่ต้องเตรียม<input type="text" id="jDr" value="${esc((j.sheet||{}).dress||"")}" placeholder="เช่น ใส่ดำ, รองเท้าผ้าใบ"></label>
       <div class="gh"><span>ตารางเวลา</span><button type="button" class="btn soft sm" id="jSchAdd">+ เพิ่มเวลา</button></div><div id="jSch"></div>
@@ -1580,6 +1583,7 @@ function cjEdit(j,pre){
     </details>
     <div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">${isNew?"สร้างงาน":"บันทึก"}</button></div>`,
   bind:(el,close)=>{
+    const dayState=v=>{if(!sel.size)return"";const a=new Date(v+"T00:00").getTime(),b=new Date(v+"T23:59").getTime();return [...sel].some(cid=>crewBusy(cid,a,b,j.id).length)?"b":"f";};["#jD","#jE"].forEach(q=>{const x=el.querySelector(q);if(x)x._pkState=dayState;});
     let st=j.status==="tentative"?"tentative":"confirmed";
     el.querySelector("#jQ").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(!b)return;const q=b.dataset.q,D=el.querySelector("#jD").value||dstr(new Date()),set=(id,v)=>{el.querySelector(id).value=v;};
       if(q==="am"){set("#jE",D);set("#jS","06:00");set("#jW","12:00");}else if(q==="pm"){set("#jE",D);set("#jS","12:00");set("#jW","18:00");}else{set("#jE",addD(D,+q-1));set("#jS","06:00");set("#jW","18:00");}
@@ -1591,10 +1595,35 @@ function cjEdit(j,pre){
     const sh0=j.sheet||{},calls=Object.assign({},sh0.calls||{});let sch=(sh0.schedule||[]).map(r=>({t:r.t||"",d:r.d||""}));
     const drawSch=()=>{el.querySelector("#jSch").innerHTML=sch.length?sch.map((r,k)=>`<div class="row schr" style="gap:6px;margin-bottom:6px"><input type="time" data-st="${k}" value="${esc(r.t)}" step="300" style="width:auto;flex:none"><input type="text" data-sd="${k}" value="${esc(r.d)}" placeholder="เช่น เซ็ตไฟ / ถ่ายซีน 1 / พักกินข้าว"><button type="button" class="iconbtn" data-sx="${k}" aria-label="ลบ">×</button></div>`).join(""):`<p class="note">ยังไม่มีตารางเวลา</p>`;};
     const drawCalls=()=>{const ids=[...sel];el.querySelector("#jCalls").innerHTML=ids.length?ids.map(id=>{const c=crewById(id);return c?`<div class="row" style="gap:8px;margin-bottom:6px"><span style="flex:1">${esc(c.name)} <small style="color:var(--label2)">${esc(c.position||"")}</small></span><input type="time" data-call="${id}" value="${esc(calls[id]||"")}" placeholder="${esc(el.querySelector("#jS").value)}" step="300" style="width:auto;flex:none"></div>`:"";}).join(""):`<p class="note">เลือกทีมงานก่อน</p>`;};
-    const drawMap=()=>{const m=el.querySelector("#jM").value,pl=el.querySelector("#jP").value,src=mapEmbed(pl,m);el.querySelector("#jMfind").href="https://www.google.com/maps/search/"+encodeURIComponent(pl||m||"");el.querySelector("#jMprev").innerHTML=src?`<iframe src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="แผนที่"></iframe>`:"";};
+    const siteSt={hosp:(j.sheet||{}).hosp||null,wx:(j.sheet||{}).wx||null,hl:null};let lmap=null,lpin=null;
+    const curLL=()=>Site.parseLL(el.querySelector("#jM").value);
+    const drawSite=async(refetch)=>{const box=el.querySelector("#jSite"),ll=curLL(),day=el.querySelector("#jD").value;if(!ll){box.innerHTML="";return;}
+      const sn=day?Site.sun(day,ll.lat,ll.lng):null;
+      const paint=()=>{const w=siteSt.wx&&siteSt.wx.day===day?siteSt.wx:null;
+        box.innerHTML=`<div class="site-g">${sn?`<div><span>🌅 พระอาทิตย์</span><b>ขึ้น ${sn.rise} · ตก ${sn.set}</b><small>✨ Golden hour ${sn.rise}–${sn.gm} · ${sn.ge}–${sn.set}</small></div>`:""}
+        <div><span>🌦 สภาพอากาศ${day?" "+fD(day):""}</span>${w&&w.tmax!=null?`<b>${w.emo} ${esc(w.txt)} · ${w.tmin}–${w.tmax}°C</b><small>☔ ฝน ${w.rain}% · 💨 ${w.wind} กม./ชม.</small>${(w.hours||[]).length?`<div class="wxh">${w.hours.map(h=>`<i class="${h.p>=40?"wet":""}"><em>${h.h.slice(0,2)}</em>${Site.wxIcon(h.c)[0]}<small>${h.p}%</small></i>`).join("")}</div>`:""}`:`<b>${siteSt.far?"พยากรณ์ได้เมื่อเหลือไม่เกิน 16 วัน":siteSt.wxErr?"ดึงข้อมูลไม่สำเร็จ":"กำลังโหลด…"}</b>`}</div></div>
+        <div class="gh"><span>🏥 โรงพยาบาลใกล้สุด</span><span>${siteSt.hl?"กดเลือกเพื่อใส่ใน Call Sheet":""}</span></div>
+        <div class="hosp">${siteSt.hl===null?`<p class="note">กำลังค้นหา…</p>`:siteSt.hl.length?siteSt.hl.map((h,i)=>`<button type="button" class="hp${siteSt.hosp&&siteSt.hosp.name===h.name?" on":""}" data-hp="${i}"><b>${esc(h.name)}</b><small>${h.km} กม.${h.er?" · ฉุกเฉิน":""}${h.phone?" · "+esc(h.phone):""}</small></button>`).join(""):`<p class="note">${siteSt.hErr?"ค้นหาไม่สำเร็จ ลองใหม่ภายหลัง":"ไม่พบในรัศมี 20 กม. พิมพ์เองในช่องด้านล่าง"}</p>`}</div>`;};
+      if(refetch){siteSt.hl=null;siteSt.hErr=false;siteSt.wxErr=false;siteSt.far=false;}
+      paint();
+      if(day&&(refetch||!siteSt.wx||siteSt.wx.day!==day||Date.now()-(siteSt.wx.at||0)>3*3600e3)){Site.weather(ll.lat,ll.lng,day,el.querySelector("#jS").value,el.querySelector("#jW").value).then(w=>{if(w.far){siteSt.far=true;siteSt.wx=null;}else siteSt.wx=Object.assign(w,{day});paint();}).catch(()=>{siteSt.wxErr=true;paint();});}
+      if(siteSt.hl===null)Site.hospitals(ll.lat,ll.lng).then(h=>{siteSt.hl=h;if(!siteSt.hosp&&h[0]&&!el.querySelector("#jH").value){siteSt.hosp=h[0];el.querySelector("#jH").value=h[0].name;}paint();}).catch(()=>{siteSt.hl=[];siteSt.hErr=true;paint();});};
+    el.querySelector("#jSite").addEventListener("click",e=>{const b=e.target.closest("[data-hp]");if(!b)return;const h=siteSt.hl[+b.dataset.hp];siteSt.hosp=h;el.querySelector("#jH").value=h.name+(h.phone?" ☎️ "+h.phone:"");drawSite(false);});
+    const setPin=(lat,lng,fly)=>{el.querySelector("#jM").value=(+lat).toFixed(6)+","+(+lng).toFixed(6);if(lpin){lpin.setLatLng([lat,lng]);if(fly)lmap.setView([lat,lng],16);}drawSite(true);};
+    const drawMap=()=>loadLeaflet().then(L=>{if(lmap)return;const box=el.querySelector("#jLmap");const ll=curLL()||{lat:13.7563,lng:100.5018};box.innerHTML="";
+      lmap=L.map(box,{zoomControl:true,attributionControl:true}).setView([ll.lat,ll.lng],curLL()?16:11);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(lmap);
+      lpin=L.marker([ll.lat,ll.lng],{draggable:true}).addTo(lmap);lpin.on("dragend",()=>{const p=lpin.getLatLng();setPin(p.lat,p.lng,false);});lmap.on("click",ev=>setPin(ev.latlng.lat,ev.latlng.lng,false));
+      setTimeout(()=>lmap.invalidateSize(),200);if(curLL())drawSite(false);}).catch(()=>{el.querySelector("#jLmap").innerHTML=`<p class="note">โหลดแผนที่ไม่สำเร็จ</p>`;});
+    const geo=async()=>{const q=el.querySelector("#jGeo").value.trim()||el.querySelector("#jP").value.trim();if(!q)return;const ll=Site.parseLL(q);const res=el.querySelector("#jGeoRes");
+      if(ll){res.innerHTML="";await drawMap();setPin(ll.lat,ll.lng,true);return;}
+      if(/goo\.gl|maps\.app/i.test(q)){res.innerHTML=`<p class="note">ลิงก์ย่ออ่านพิกัดไม่ได้ เปิดลิงก์ในเบราว์เซอร์แล้วคัดลอกลิงก์เต็มมาวาง หรือพิมพ์ชื่อสถานที่</p>`;return;}
+      res.innerHTML=`<p class="note">กำลังค้นหา…</p>`;try{const r=await Site.geocode(q);res.innerHTML=r.length?r.map((x,i)=>`<button type="button" data-geo="${i}"><b>${esc(x.name)}</b><small>${esc(x.full)}</small></button>`).join(""):`<p class="note">ไม่พบ ลองพิมพ์ชื่ออื่น หรือวางลิงก์ Google Maps</p>`;
+        res.onclick=async e=>{const b=e.target.closest("[data-geo]");if(!b)return;const x=r[+b.dataset.geo];res.innerHTML="";if(!el.querySelector("#jP").value)el.querySelector("#jP").value=x.name;await drawMap();setPin(x.lat,x.lng,true);};}catch(err){res.innerHTML=`<p class="note">ค้นหาไม่สำเร็จ</p>`;}};
+    el.querySelector("#jGeoGo").onclick=geo;el.querySelector("#jGeo").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();geo();}};
+    ["#jD","#jS","#jW"].forEach(q=>el.querySelector(q).addEventListener("change",()=>{if(curLL())drawSite(false);}));
     drawSch();drawCalls();let mt=null;const mapLater=()=>{clearTimeout(mt);mt=setTimeout(drawMap,500);};
     el.querySelector(".csd").addEventListener("toggle",e=>{if(e.target.open)drawMap();},{once:false});if(el.querySelector(".csd").open)drawMap();
-    el.querySelector("#jM").addEventListener("input",mapLater);el.querySelector("#jP").addEventListener("input",mapLater);
+    
     el.querySelector("#jSchAdd").onclick=()=>{sch.push({t:"",d:""});drawSch();const l=el.querySelectorAll("#jSch [data-st]");l[l.length-1].focus();};
     el.querySelector("#jSch").addEventListener("input",e=>{const t=e.target;if(t.dataset.st)sch[+t.dataset.st].t=t.value;if(t.dataset.sd)sch[+t.dataset.sd].d=t.value;});
     el.querySelector("#jSch").addEventListener("click",e=>{const x=e.target.closest("[data-sx]");if(x){sch.splice(+x.dataset.sx,1);drawSch();}});
@@ -1611,7 +1640,7 @@ function cjEdit(j,pre){
       const d=v("#jD");if(!d){toast("ใส่วันที่");return;}
       const disabledTasks=(j.tasks||[]).filter(t=>WF.taskDepartment(t)!=="shared"&&!WF.departments({workflow_type:workflowType}).includes(WF.taskDepartment(t)));
       if(disabledTasks.length){toast("ยังมีรายการของทีมที่จะปิดอยู่ ย้ายรายการเป็นงานร่วมหรือลบก่อนเปลี่ยนขอบเขตงาน");return;}
-      const row={id:j.id,title:v("#jT"),client:v("#jC"),place:v("#jP"),day:d,day_end:v("#jE")>d?v("#jE"):null,start_time:v("#jS")||"08:00",end_time:v("#jW")||"18:00",note:v("#jN"),status:st,source:j.source||"internal",hire_id:j.hire_id||null,items:Object.fromEntries([...gsel].filter(([id])=>S.items.some(i=>i.id===id))),sheet:{map:v("#jM"),parking:v("#jPk"),hospital:v("#jH"),dress:v("#jDr"),schedule:sch.filter(r=>r.t||r.d).sort((x,y)=>String(x.t).localeCompare(String(y.t))),calls:Object.fromEntries(Object.entries(calls).filter(([id])=>sel.has(id)))},updated_at:new Date().toISOString()};
+      const row={id:j.id,title:v("#jT"),client:v("#jC"),place:v("#jP"),day:d,day_end:v("#jE")>d?v("#jE"):null,start_time:v("#jS")||"08:00",end_time:v("#jW")||"18:00",note:v("#jN"),status:st,source:j.source||"internal",hire_id:j.hire_id||null,items:Object.fromEntries([...gsel].filter(([id])=>S.items.some(i=>i.id===id))),sheet:{map:v("#jM"),hosp:siteSt.hosp||null,wx:siteSt.wx||null,parking:v("#jPk"),hospital:v("#jH"),dress:v("#jDr"),schedule:sch.filter(r=>r.t||r.d).sort((x,y)=>String(x.t).localeCompare(String(y.t))),calls:Object.fromEntries(Object.entries(calls).filter(([id])=>sel.has(id)))},updated_at:new Date().toISOString()};
       row.workflow_type=workflowType;
       e.target.disabled=true;
       let r1=await sb.from("crew_jobs").upsert(row);if(r1.error&&/items|sheet/.test(r1.error.message||"")){delete row.items;delete row.sheet;r1=await sb.from("crew_jobs").upsert(row);}if(r1.error){toast("บันทึกไม่สำเร็จ");e.target.disabled=false;return;}
@@ -1801,6 +1830,9 @@ $("#kitList").addEventListener("click",e=>{const b=e.target.closest("[data-kit]"
 
 
 /* ---------- แผนที่ + Call Sheet ---------- */
+let _leaf=null;function loadLeaflet(){if(window.L)return Promise.resolve(window.L);if(_leaf)return _leaf;
+  _leaf=new Promise((ok,no)=>{const c=document.createElement("link");c.rel="stylesheet";c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";document.head.appendChild(c);
+    const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";sc.onload=()=>ok(window.L);sc.onerror=no;document.head.appendChild(sc);});return _leaf;}
 function mapLink(place,map){const m=String(map||"").trim();
   if(/^https:\/\//i.test(m))return m;
   const ll=m.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);if(ll)return "https://www.google.com/maps/search/?api=1&query="+ll[1]+","+ll[2];
@@ -1812,7 +1844,6 @@ function mapEmbed(place,map){const m=String(map||"").trim();let q="";
 function callSheetHtml(j){
   const t=ST(),sh=j.sheet||{},[a,b]=cjSpan(j),team=cjTeam(j.id).filter(x=>x.status!=="declined").map(x=>({x,c:crewById(x.crew_id)})).filter(o=>o.c);
   const ml=mapLink(j.place,sh.map),qr=ml?qrData(ml):"";
-  const gear=Object.entries(j.items||{}).map(([id,n])=>{const it=S.items.find(i=>i.id===id);return it?`<li>${esc(it.name)}${+n>1?" ×"+n:""} <small>${esc(it.code)}</small></li>`:"";}).join("");
   const sch=(sh.schedule||[]).filter(r=>r.t||r.d);
   return `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>Call Sheet · ${esc(j.title)}</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1824,35 +1855,36 @@ function callSheetHtml(j){
 .loc{display:grid;grid-template-columns:1fr 96px;gap:12px;border:1px solid #ddd;border-radius:8px;padding:10px;margin-bottom:12px}.loc img{width:96px;height:96px}
 .loc a{color:#0a58ca;word-break:break-all}
 table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f3f3f3;font-size:11px}
-h2{font-size:13px;margin:14px 0 6px}ul{margin:0;padding-left:18px;columns:2}small{color:#777}
+h2{font-size:13px;margin:14px 0 6px}.g3{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-bottom:12px}.g3 .box{border:1px solid #ddd;border-radius:8px;padding:8px 10px}.wxh{display:flex;gap:3px;margin-top:6px;flex-wrap:wrap}.wxh span{font-size:10px;text-align:center;border-radius:5px;background:#f3f3f3;padding:3px 4px;min-width:26px;line-height:1.3}.wxh .wet{background:#dbeafe;color:#1d4ed8;font-weight:700}ul{margin:0;padding-left:18px;columns:2}small{color:#777}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.box{border:1px solid #ddd;border-radius:8px;padding:8px 10px;min-height:40px}
 @media screen{body{max-width:900px;margin:28px auto;padding:0 20px}}.bar{position:fixed;top:10px;right:10px}.bar button{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:#111;color:#fff;cursor:pointer}@media print{.bar{display:none}}</style></head><body>
 <div class="bar"><button onclick="print()">พิมพ์ / บันทึก PDF</button></div>
-<div class="top"><div><div class="k">Call Sheet</div><h1>${esc(j.title)}</h1>${j.client?`<div>ลูกค้า: ${esc(j.client)}</div>`:""}</div><div class="org">${t.logo?`<img src="${t.logo}" alt="">`:""}<div style="text-align:right"><b>${esc(t.org||"")}</b><br>${esc(t.phone||"")}</div></div></div>
-<div class="big"><div><span class="k">วันที่</span><b>${fD(j.day)}${j.day_end&&j.day_end>j.day?" – "+fD(j.day_end):""}</b></div><div><span class="k">คอลทั่วไป</span><b>${esc(j.start_time)}</b></div><div><span class="k">คาดว่าเลิก</span><b>${esc(j.end_time)}</b></div></div>
-<div class="loc"><div><span class="k">สถานที่</span><div style="font-size:15px;font-weight:600">${esc(j.place||"–")}</div>${ml?`<a href="${esc(ml)}">${esc(ml)}</a>`:""}${sh.parking?`<div style="margin-top:6px"><span class="k">ที่จอดรถ</span><br>${esc(sh.parking)}</div>`:""}</div>${qr?`<img src="${qr}" alt="QR แผนที่">`:""}</div>
-${sch.length?`<h2>ตารางเวลา</h2><table><tr><th style="width:70px">เวลา</th><th>รายละเอียด</th></tr>${sch.map(r=>`<tr><td><b>${esc(r.t||"")}</b></td><td>${esc(r.d||"")}</td></tr>`).join("")}</table>`:""}
-<h2>ทีมงาน</h2><table><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th style="width:70px">เวลาเรียก</th><th style="width:120px">โทร</th><th style="width:80px">สถานะ</th></tr>${team.map(o=>`<tr><td><b>${esc(o.c.name)}</b>${o.c.full_name?" "+esc(o.c.full_name):""}</td><td>${esc(o.c.position||"")}</td><td><b>${esc((sh.calls||{})[o.c.id]||j.start_time)}</b></td><td>${esc(o.c.phone||"")}</td><td>${o.x.status==="accepted"?"ยืนยัน":"รอตอบ"}</td></tr>`).join("")||`<tr><td colspan="5">–</td></tr>`}</table>
-${gear?`<h2>อุปกรณ์</h2><ul>${gear}</ul>`:""}
-<div class="g2" style="margin-top:12px"><div class="box"><span class="k">การแต่งกาย / สิ่งที่ต้องเตรียม</span><br>${esc(sh.dress||"–")}</div><div class="box"><span class="k">โรงพยาบาลใกล้สุด</span><br>${esc(sh.hospital||"–")}</div></div>
-${j.note?`<h2>โน้ต</h2><div class="box">${esc(j.note).replace(/\n/g,"<br>")}</div>`:""}
+<div class="top"><div><div class="k">🎬 Call Sheet</div><h1>${esc(j.title)}</h1>${j.client?`<div>🤝 ลูกค้า: ${esc(j.client)}</div>`:""}</div><div class="org">${t.logo?`<img src="${t.logo}" alt="">`:""}<div style="text-align:right"><b>${esc(t.org||"")}</b><br>${esc(t.phone||"")}</div></div></div>
+<div class="big"><div><span class="k">📅 วันที่</span><b>${fD(j.day)}${j.day_end&&j.day_end>j.day?" – "+fD(j.day_end):""}</b></div><div><span class="k">⏰ คอลทั่วไป</span><b>${esc(j.start_time)}</b></div><div><span class="k">🏁 คาดว่าเลิก</span><b>${esc(j.end_time)}</b></div></div>
+<div class="loc"><div><span class="k">📍 สถานที่</span><div style="font-size:15px;font-weight:600">${esc(j.place||"–")}</div>${ml?`🗺 <a href="${esc(ml)}">${esc(ml)}</a>`:""}${sh.parking?`<div style="margin-top:6px"><span class="k">🅿️ ที่จอดรถ</span><br>${esc(sh.parking)}</div>`:""}</div>${qr?`<img src="${qr}" alt="QR แผนที่">`:""}</div>
+${(()=>{const o=window.Site?Site.lines(sh,j.day):{};const ll=window.Site&&Site.parseLL(sh.map);const h=sh.hosp;return (o.sun||o.wx)?`<div class="g3">${o.wx?`<div class="box"><span class="k">🌦 สภาพอากาศ</span><br><b>${esc(o.wx)}</b>${o.wet?`<br>${esc(o.wet)}`:""}${sh.wx&&sh.wx.hours&&sh.wx.hours.length?`<div class="wxh">${sh.wx.hours.map(x=>`<span${x.p>=40?' class="wet"':""}>${x.h.slice(0,2)}<br>${Site.wxIcon(x.c)[0]}<br>${x.p}%</span>`).join("")}</div>`:""}</div>`:""}${o.sun?`<div class="box"><span class="k">🌅 พระอาทิตย์</span><br><b>${esc(o.sun)}</b><br>${esc(o.golden)}</div>`:""}</div>`:"";})()}
+${sch.length?`<h2>⏱ ตารางเวลา</h2><table><tr><th style="width:70px">เวลา</th><th>รายละเอียด</th></tr>${sch.map(r=>`<tr><td><b>${esc(r.t||"")}</b></td><td>${esc(r.d||"")}</td></tr>`).join("")}</table>`:""}
+<h2>👥 ทีมงาน</h2><table><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th style="width:70px">เวลาเรียก</th><th style="width:120px">โทร</th><th style="width:80px">สถานะ</th></tr>${team.map(o=>`<tr><td><b>${esc(o.c.name)}</b>${o.c.full_name?" "+esc(o.c.full_name):""}</td><td>${esc(o.c.position||"")}</td><td><b>${esc((sh.calls||{})[o.c.id]||j.start_time)}</b></td><td>${esc(o.c.phone||"")}</td><td>${o.x.status==="accepted"?"✅ ยืนยัน":"⏳ รอตอบ"}</td></tr>`).join("")||`<tr><td colspan="5">–</td></tr>`}</table>
+<div class="g2" style="margin-top:12px"><div class="box"><span class="k">👕 การแต่งกาย / สิ่งที่ต้องเตรียม</span><br>${esc(sh.dress||"–")}</div><div class="box"><span class="k">🏥 โรงพยาบาลใกล้สุด</span><br>${esc(sh.hospital||"–")}${sh.hosp&&sh.hosp.lat?`${sh.hosp.km!=null?` · ${sh.hosp.km} กม.`:""}<br><a href="${esc(Site.gnav(sh.hosp.lat,sh.hosp.lng))}">🧭 นำทางไปโรงพยาบาล</a>`:""}</div></div>
+${j.note?`<h2>📝 โน้ต</h2><div class="box">${esc(j.note).replace(/\n/g,"<br>")}</div>`:""}
 </body></html>`;
 }
-function openCallSheet(j){const w=window.open("","_blank");if(!w){toast("เบราว์เซอร์บล็อกหน้าต่างใหม่ อนุญาตป๊อปอัปก่อน");return;}w.document.open();w.document.write(callSheetHtml(j));w.document.close();}
+async function freshWx(j){const sh=j.sheet||{},ll=window.Site&&Site.parseLL(sh.map);if(!ll||!j.day)return j;if(sh.wx&&sh.wx.day===j.day&&Date.now()-(sh.wx.at||0)<3*3600e3)return j;
+  try{const w=await Site.weather(ll.lat,ll.lng,j.day,j.start_time,j.end_time);if(w.far)return j;const nsh=Object.assign({},sh,{wx:Object.assign(w,{day:j.day})});j.sheet=nsh;sb.from("crew_jobs").update({sheet:nsh}).eq("id",j.id).then(()=>{});}catch(e){}return j;}
+function openCallSheet(j){const w=window.open("","_blank");if(!w){toast("เบราว์เซอร์บล็อกหน้าต่างใหม่ อนุญาตป๊อปอัปก่อน");return;}w.document.write("<p style='font-family:sans-serif;padding:20px'>กำลังเตรียม Call Sheet…</p>");freshWx(j).then(jj=>{w.document.open();w.document.write(callSheetHtml(jj));w.document.close();});}
 function callSheetText(j){const t=ST(),sh=j.sheet||{},[a,b]=cjSpan(j),ml=mapLink(j.place,sh.map),L="━━━━━━━━━━━━";
   const d=new Date(a).toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const team=cjTeam(j.id).filter(x=>x.status!=="declined").map(x=>({x,c:crewById(x.crew_id)})).filter(o=>o.c).sort((p,q)=>String((sh.calls||{})[p.c.id]||j.start_time).localeCompare(String((sh.calls||{})[q.c.id]||j.start_time)));
-  const gear=Object.entries(j.items||{}).map(([id,n])=>{const it=S.items.find(i=>i.id===id);return it?"▫️ "+it.name+(+n>1?" ×"+n:""):"";}).filter(Boolean);
   const sch=(sh.schedule||[]).filter(r=>r.t||r.d);
   return [
     `🎬 CALL SHEET`,`《 ${j.title} 》`,t.org?`by ${t.org}`:"",L,
     `📅 ${d}${j.day_end&&j.day_end>j.day?" – "+fD(j.day_end):""}`,
     `⏰ คอล ${j.start_time} · เลิกประมาณ ${j.end_time}`,
     j.place?`📍 ${j.place}`:"",ml?`🗺 แผนที่: ${ml}`:"",sh.parking?`🅿️ ที่จอดรถ: ${sh.parking}`:"",
-    sch.length?`${L}\n⏱ ตารางเวลา\n`+sch.map(r=>`${r.t||"--:--"}  ${r.d||""}`).join("\n"):"",
-    team.length?`${L}\n👥 ทีมงาน (เวลาเรียก)\n`+team.map(o=>`${(sh.calls||{})[o.c.id]||j.start_time}  ${o.c.name}${o.c.position?" · "+o.c.position:""}${o.c.phone?" · "+o.c.phone:""}${o.x.status==="pending"?" (รอยืนยัน)":""}`).join("\n"):"",
-    gear.length?`${L}\n🎥 อุปกรณ์\n`+gear.join("\n"):"",
-    (sh.dress||sh.hospital||j.note)?L:"",sh.dress?`👕 เตรียม: ${sh.dress}`:"",sh.hospital?`🏥 รพ.ใกล้สุด: ${sh.hospital}`:"",j.note?`📝 ${j.note}`:"",
+    sch.length?`${L}\n⏱ ตารางเวลา\n`+sch.map(r=>`🔹 ${r.t||"--:--"}  ${r.d||""}`).join("\n"):"",
+    team.length?`${L}\n👥 ทีมงาน (เวลาเรียก)\n`+team.map(o=>`${(sh.calls||{})[o.c.id]||j.start_time}  ${o.c.name}${o.c.position?" · "+o.c.position:""}${o.c.phone?" · "+o.c.phone:""}${o.x.status==="pending"?" ⏳":" ✅"}`).join("\n"):"",
+    ...(()=>{const o=window.Site?Site.lines(sh,j.day):{};return (o.wx||o.sun)?[L,o.wx||"",o.wet||"",o.sun||"",o.golden||""]:[];})(),
+    (sh.dress||sh.hospital||j.note)?L:"",sh.dress?`👕 เตรียม: ${sh.dress}`:"",sh.hospital?`🏥 รพ.ใกล้สุด: ${sh.hospital}${sh.hosp&&sh.hosp.lat?` (${sh.hosp.km} กม.)\n🧭 ${Site.gnav(sh.hosp.lat,sh.hosp.lng)}`:""}`:"",j.note?`📝 ${j.note}`:"",
     t.phone?`${L}\n☎️ ติดต่อ ${t.org||"ออฟฟิศ"}: ${t.phone}`:""
   ].filter(Boolean).join("\n");}
 function sendLine(text){const u="https://line.me/R/share?text="+encodeURIComponent(text);const w=window.open(u,"_blank");if(!w)location.href=u;}

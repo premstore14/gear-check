@@ -28,6 +28,7 @@ const byId=id=>CAT.items.find(i=>i.id===id);
 const qtyOf=id=>Math.max(1,+((byId(id)||{}).qty)||1);
 // units still free for this item in [a,b)
 function freeOf(id,a,b){const used=CAT.busy.filter(x=>x.i===id&&a<x.b&&x.a<b).reduce((s,x)=>s+(x.n||1),0);return Math.max(0,qtyOf(id)-used);}
+window.pkDayState=v=>{const ids=[...sel.keys()].filter(byId);if(!ids.length)return"";const a=tsOf(v,"00:00"),b=tsOf(v,"23:59");return ids.some(id=>freeOf(id,a,b)<(sel.get(id)||1))?"b":"f";};
 function busyOf(id,a,b){return CAT.busy.find(x=>x.i===id&&a<x.b&&x.a<b);}
 function shortOf(id,a,b){return freeOf(id,a,b)<(sel.get(id)||1);}
 function rng(){return[tsOf($("#bFrom").value,$("#bFromT").value),tsOf($("#bTo").value,$("#bToT").value)];}

@@ -1,7 +1,7 @@
 // Gear Check service worker: app shell cache, network-first for pages, never caches API calls.
-const CACHE = "gearcheck-v37";
+const CACHE = "gearcheck-v39";
 const SHELL = ["./", "index.html", "borrow.html", "css/app.css", "js/app.js", "js/borrow.js", "js/config.js",
-  "crew.html", "hire.html", "js/workflow.js", "js/labels-unique.js","js/labels-bold.js", "js/crew.js", "js/hire.js", "js/brand.js", "js/picker.js", "js/line-ui.js", "js/cal-ui.js", "css/crew.css", "css/borrow.css",
+  "crew.html", "hire.html", "js/workflow.js", "js/labels-unique.js","js/labels-bold.js", "js/crew.js", "js/hire.js", "js/brand.js", "js/picker.js", "js/line-ui.js", "js/cal-ui.js", "js/site.js", "css/crew.css", "css/borrow.css",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

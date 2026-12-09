@@ -48,6 +48,9 @@ function renderGear(F,T,ok){
   $("#st4").classList.toggle("ok",gsel.size>0);
 }
 const busyOf=(id,a,b)=>CAT.busy.find(x=>x.c===id&&a<x.b&&x.a<b);
+window.pkDayState=v=>{const a=tsOf(v,"00:00"),b=tsOf(v,"23:59"),cs=[...sel],gs=[...gsel.keys()];
+  if(cs.length||gs.length)return cs.some(id=>busyOf(id,a,b))||gs.some(id=>gFree(id,a,b)<(gsel.get(id)||1))?"b":"f";
+  if(!CAT.crew.length)return"";return CAT.crew.some(c=>!busyOf(c.id,a,b))?"f":"b";};
 function rng(){const a=tsOf($("#bFrom").value,$("#bFromT").value);let b=tsOf($("#bTo").value,$("#bToT").value);return[a,b];}
 const v=id=>$(id).value.trim();
 // 1 คิว = 12 ชม./วัน (ครึ่งคิว = 6 ชม.) เกินจากนั้นนับเป็น OT

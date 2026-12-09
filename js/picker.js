@@ -28,10 +28,11 @@ function open(inp,b){
 function dateView(inp,b){
   let cur=inp.value?pd(inp.value):new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
   const min=inp.min||"",max=inp.max||"",today=ds(new Date());
-  const draw=()=>{const y=cur.getFullYear(),m=cur.getMonth(),st=new Date(y,m,1-cur.getDay());let g="";
+  const SF=inp._pkState||window.pkDayState;
+  const draw=()=>{const y=cur.getFullYear(),m=cur.getMonth(),st=new Date(y,m,1-cur.getDay());let g="",any=false;
     for(let k=0;k<42;k++){const d=new Date(st.getFullYear(),st.getMonth(),st.getDate()+k),v=ds(d),off=(min&&v<min)||(max&&v>max);
-      g+=`<button type="button" data-v="${v}" class="${d.getMonth()!==m?"o ":""}${v===today?"t ":""}${v===inp.value?"s ":""}${d.getDay()%6===0?"w":""}" ${off?"disabled":""}>${d.getDate()}</button>`;}
-    pop.innerHTML=`<div class="pk-h"><button type="button" data-n="-1" aria-label="เดือนก่อน">‹</button><b>${TH_MF[m]} ${y+543}</b><button type="button" data-n="1" aria-label="เดือนถัดไป">›</button></div><div class="pk-w">${TH_D.map(x=>`<span>${x}</span>`).join("")}</div><div class="pk-g">${g}</div><div class="pk-f"><button type="button" data-q="0">วันนี้</button><button type="button" data-q="1">พรุ่งนี้</button><button type="button" data-q="7">อีก 7 วัน</button></div>`;};
+      g+=`<button type="button" data-v="${v}" class="${d.getMonth()!==m?"o ":""}${v===today?"t ":""}${v===inp.value?"s ":""}${d.getDay()%6===0?"w ":""}${(()=>{if(!SF||off||v<today)return"";let r="";try{r=SF(v,inp)||"";}catch(e){}if(r)any=true;return r==="b"?"bz":r==="f"?"fr":"";})()}" ${off?"disabled":""}>${d.getDate()}</button>`;}
+    pop.innerHTML=`<div class="pk-h"><button type="button" data-n="-1" aria-label="เดือนก่อน">‹</button><b>${TH_MF[m]} ${y+543}</b><button type="button" data-n="1" aria-label="เดือนถัดไป">›</button></div><div class="pk-w">${TH_D.map(x=>`<span>${x}</span>`).join("")}</div><div class="pk-g">${g}</div>${any?`<div class="pk-lg"><span><i class="fr"></i>ว่าง</span><span><i class="bz"></i>ไม่ว่าง</span></div>`:""}<div class="pk-f"><button type="button" data-q="0">วันนี้</button><button type="button" data-q="1">พรุ่งนี้</button><button type="button" data-q="7">อีก 7 วัน</button></div>`;};
   draw();
   pop.addEventListener("click",e=>{const n=e.target.closest("[data-n]"),v=e.target.closest("[data-v]"),q=e.target.closest("[data-q]");
     if(n){cur=new Date(cur.getFullYear(),cur.getMonth()+ +n.dataset.n,1);draw();return;}
