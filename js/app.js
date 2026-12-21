@@ -382,8 +382,11 @@ $("#liveBtn").onclick=async()=>{
 async function stopLive(){if(live&&liveOn){try{await live.stop();}catch(e){}}liveOn=false;$("#camBox").hidden=true;$("#liveBtn").textContent="สแกนต่อเนื่องด้วยกล้องสด";}
 
 /* ---------- render ---------- */
+// แตกของที่มีหลายชิ้นเป็นเลขย่อย: {it,k,key,code}
+const unitsOf=items=>items.flatMap(i=>{const q=Math.max(1,+i.qty||1);return q>1?Array.from({length:q},(_,x)=>({it:i,k:x+1,key:i.id+"#"+(x+1),code:unitCode(i.code,x+1)})):[{it:i,k:0,key:i.id,code:i.code}];});
+const uDone=(j,m,u)=>u.k?(j[m][u.key]||j[m][u.it.id]):j[m][u.key];
 function renderHeader(){
-  const j=job(),items=jobItems(j),done=items.filter(i=>j[S.mode][i.id]).length,left=items.length-done;
+  const j=job(),items=unitsOf(jobItems(j)),done=items.filter(u=>uDone(j,S.mode,u)).length,left=items.length-done;
   $("#jobName").textContent=j.name;
   $$("#jobbar .mode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===S.mode));
   $("#cnt").innerHTML=done+"<span>/"+items.length+"</span>";
@@ -435,15 +438,15 @@ function renderList(){
   const j=job(),body=$("#listBody");
   if(!S.items.length){body.innerHTML=`<div class="empty"><p>ยังไม่มีอุปกรณ์ในระบบ</p><button class="btn tape" data-go="gear">เพิ่มอุปกรณ์</button><button class="btn soft sm" id="sample">ลองใช้ด้วยชุดตัวอย่างกองถ่าย</button></div>`;return;}
   let items=picking?S.items:jobItems(j);
-  if(!picking){if(filter==="todo")items=items.filter(i=>!j[S.mode][i.id]);if(filter==="done")items=items.filter(i=>j[S.mode][i.id]);}
+  let units=picking?null:unitsOf(items);
+  if(!picking){if(filter==="todo")units=units.filter(u=>!uDone(j,S.mode,u));if(filter==="done")units=units.filter(u=>uDone(j,S.mode,u));items=units;}
   if(!items.length){body.innerHTML=`<div class="empty"><p>${filter==="todo"?"เช็กครบทุกชิ้นแล้ว":"ยังไม่มีชิ้นที่เช็ก"}</p></div>`;return;}
-  const g={};items.forEach(i=>(g[i.cat||"อื่น ๆ"]||=[]).push(i));
+  const g={};items.forEach(x=>{const i=x.it||x;(g[i.cat||"อื่น ๆ"]||=[]).push(x);});
   body.innerHTML=Object.keys(g).sort((a,b)=>a.localeCompare(b,"th")).map(c=>`<div class="sec"><h3><span><i class="swatch" style="background:${catColor(c)}"></i>${esc(c)}</span><span>${g[c].length}</span></h3><div class="items">${g[c].map(i=>{
     if(picking){const on=!j.itemIds||j.itemIds.includes(i.id);return `<button class="item ${on?"done":""}" data-pick="${i.id}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}</code></span></button>`;}
-    const d=j[S.mode][i.id];
-    const q=Math.max(1,+i.qty||1),un=q>1?unitsDone(j,S.mode,i):0;
-    const pill=(q>1&&!d?`<span class="pill blue">${un}/${q} ชิ้น</span>`:"")+(S.mode==="in"&&!d&&!un?(j.out[i.id]||(q>1&&unitsDone(j,"out",i))?`<span class="pill miss">ยังไม่กลับ</span>`:`<span class="pill">ไม่ได้ออกกอง</span>`):"")+(q>1&&d?`<span class="pill ok">ครบ ${q} ชิ้น</span>`:"");
-    return `<button class="item ${d?"done":""}" data-tog="${i.id}" aria-pressed="${!!d}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}${d?" · "+tm(d):""}</code></span>${pill}</button>`;
+    const u=i,it=u.it,d=uDone(j,S.mode,u),dOut=uDone(j,"out",u);
+    const pill=(u.k?`<span class="pill blue">ชิ้น ${u.k}/${Math.max(1,+it.qty||1)}</span>`:"")+(S.mode==="in"&&!d?(dOut?`<span class="pill miss">ยังไม่กลับ</span>`:`<span class="pill">ไม่ได้ออกกอง</span>`):"");
+    return `<button class="item ${d?"done":""}" data-tog="${esc(u.key)}" aria-pressed="${!!d}"><span class="box">${CHECK}</span><span class="t"><b>${esc(it.name)}</b><code>${esc(u.code)}${d?" · "+tm(d):""}</code></span>${pill}</button>`;
   }).join("")}</div></div>`).join("");
 }
 function renderGear(){renderKits();
@@ -539,7 +542,9 @@ $("#listBody").addEventListener("click",e=>{
   if(e.target.id==="sample"){loadSample();return;}
   const go=e.target.closest("[data-go]");if(go){setTab(go.dataset.go);return;}
   const j=job(),tg=e.target.closest("[data-tog]");
-  if(tg){const id=tg.dataset.tog;const IT=S.items.find(x=>x.id===id),q=Math.max(1,+(IT&&IT.qty)||1);if(j[S.mode][id]){delete j[S.mode][id];for(let k=1;k<=q;k++)delete j[S.mode][id+"#"+k];}else{const t=Date.now();j[S.mode][id]=t;if(q>1)for(let k=1;k<=q;k++)j[S.mode][id+"#"+k]=j[S.mode][id+"#"+k]||t;}save();renderHeader();renderList();return;}
+  if(tg){const key=tg.dataset.tog,M=j[S.mode];const [id,ks]=key.split("#");const IT=S.items.find(x=>x.id===id),q=Math.max(1,+(IT&&IT.qty)||1);
+    if(ks){if(M[key]||M[id]){if(M[id]&&!M[key]){const t=M[id];for(let k=1;k<=q;k++)M[id+"#"+k]=M[id+"#"+k]||t;}delete M[key];delete M[id];}else{M[key]=Date.now();if(IT&&unitsDone(j,S.mode,IT)>=q)M[id]=Date.now();}}
+    else{if(M[id])delete M[id];else M[id]=Date.now();}save();renderHeader();renderList();return;}
   const pk=e.target.closest("[data-pick]");
   if(pk){const id=pk.dataset.pick;if(!j.itemIds)j.itemIds=S.items.map(i=>i.id);j.itemIds=j.itemIds.includes(id)?j.itemIds.filter(x=>x!==id):j.itemIds.concat(id);if(j.itemIds.length===S.items.length)j.itemIds=null;save();renderHeader();renderList();}
 });
