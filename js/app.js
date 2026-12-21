@@ -273,16 +273,25 @@ function result(cls,ico,title,sub,acts){
   r.innerHTML=`<span class="ico">${ico}</span><span class="t"><b>${title}</b><small>${sub}</small>${acts?`<span class="acts">${acts}</span>`:""}</span>`;
   void r.offsetWidth;r.classList.add("flash");
 }
+const unitsDone=(j,mode,it)=>{const q=Math.max(1,+it.qty||1);let n=0;for(let k=1;k<=q;k++)if(j[mode][it.id+"#"+k])n++;return n;};
 function handleCode(raw,quiet){
   const code=norm(raw);if(!code)return false;
   const j=job(),it=byCode(code),mode=S.mode;
   if(!it){if(!quiet){beep(false);result("warn","?","ไม่พบรหัส "+esc(code),"ยังไม่มีอุปกรณ์ที่ใช้รหัสนี้",`<button class="btn sm" data-act="newcode" data-code="${esc(code)}">เพิ่มเป็นอุปกรณ์ใหม่</button>`);}return false;}
   if(j.itemIds&&!j.itemIds.includes(it.id)){if(!quiet){beep(false);result("warn","!",esc(it.name),"ไม่ได้อยู่ในรายการของงานนี้",`<button class="btn sm" data-act="addjob" data-id="${it.id}">เพิ่มเข้างานนี้แล้วเช็ก</button>`);}return false;}
+  const q=Math.max(1,+it.qty||1);let uk=0,unitTxt="";
+  if(q>1){const m=code.match(/-(\d{2,3})$/);if(m&&!byCode0(code))uk=parseInt(m[1],10);
+    if(uk>q){if(!quiet){beep(false);result("warn","!",esc(it.name),"มีแค่ "+q+" ชิ้น แต่สแกนชิ้นที่ "+uk);}return false;}
+    if(!uk){for(let k=1;k<=q;k++)if(!j[mode][it.id+"#"+k]){uk=k;break;}}
+    if(!uk||j[mode][it.id+"#"+uk]){if(!quiet){beep(false);result("warn","2×",esc(it.name),uk?"ชิ้นที่ "+uk+" สแกนไปแล้วเมื่อ "+tm(j[mode][it.id+"#"+uk])+" · "+esc(unitCode(it.code,uk)):"สแกนครบ "+q+" ชิ้นแล้ว");}return false;}
+    j[mode][it.id+"#"+uk]=Date.now();const n=unitsDone(j,mode,it);if(n>=q)j[mode][it.id]=Date.now();unitTxt=" · ชิ้นที่ "+uk+" ("+n+"/"+q+")";
+  }else{
   if(j[mode][it.id]){if(!quiet){beep(false);result("warn","2×",esc(it.name),"สแกนไปแล้วเมื่อ "+tm(j[mode][it.id])+" · "+esc(it.code));}return false;}
-  j[mode][it.id]=Date.now();save();
+  j[mode][it.id]=Date.now();}
+  save();
   recent.unshift({name:it.name,code:it.code,at:Date.now()});recent=recent.slice(0,6);
-  if(!quiet){beep(true);const left=jobItems(j).filter(i=>!j[mode][i.id]).length;
-    result("ok",CHECK,esc(it.name),esc(it.cat||"")+" · "+esc(it.code)+" — "+(left?"เหลืออีก "+left+" ชิ้น":"ครบทุกชิ้นแล้ว"));}
+  if(!quiet){beep(true);const left=jobItems(j).reduce((n,i)=>{const q=Math.max(1,+i.qty||1);return n+(j[mode][i.id]?0:q>1?q-unitsDone(j,mode,i):1);},0);
+    result("ok",CHECK,esc(it.name),esc(it.cat||"")+" · "+esc(uk?unitCode(it.code,uk):it.code)+esc(unitTxt)+" — "+(left?"เหลืออีก "+left+" ชิ้น":"ครบทุกชิ้นแล้ว"));}
   renderHeader();renderRecent();return true;
 }
 $("#res").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
@@ -432,7 +441,8 @@ function renderList(){
   body.innerHTML=Object.keys(g).sort((a,b)=>a.localeCompare(b,"th")).map(c=>`<div class="sec"><h3><span><i class="swatch" style="background:${catColor(c)}"></i>${esc(c)}</span><span>${g[c].length}</span></h3><div class="items">${g[c].map(i=>{
     if(picking){const on=!j.itemIds||j.itemIds.includes(i.id);return `<button class="item ${on?"done":""}" data-pick="${i.id}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}</code></span></button>`;}
     const d=j[S.mode][i.id];
-    const pill=S.mode==="in"&&!d?(j.out[i.id]?`<span class="pill miss">ยังไม่กลับ</span>`:`<span class="pill">ไม่ได้ออกกอง</span>`):"";
+    const q=Math.max(1,+i.qty||1),un=q>1?unitsDone(j,S.mode,i):0;
+    const pill=(q>1&&!d?`<span class="pill blue">${un}/${q} ชิ้น</span>`:"")+(S.mode==="in"&&!d&&!un?(j.out[i.id]||(q>1&&unitsDone(j,"out",i))?`<span class="pill miss">ยังไม่กลับ</span>`:`<span class="pill">ไม่ได้ออกกอง</span>`):"")+(q>1&&d?`<span class="pill ok">ครบ ${q} ชิ้น</span>`:"");
     return `<button class="item ${d?"done":""}" data-tog="${i.id}" aria-pressed="${!!d}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}${d?" · "+tm(d):""}</code></span>${pill}</button>`;
   }).join("")}</div></div>`).join("");
 }
@@ -529,7 +539,7 @@ $("#listBody").addEventListener("click",e=>{
   if(e.target.id==="sample"){loadSample();return;}
   const go=e.target.closest("[data-go]");if(go){setTab(go.dataset.go);return;}
   const j=job(),tg=e.target.closest("[data-tog]");
-  if(tg){const id=tg.dataset.tog;if(j[S.mode][id])delete j[S.mode][id];else j[S.mode][id]=Date.now();save();renderHeader();renderList();return;}
+  if(tg){const id=tg.dataset.tog;const IT=S.items.find(x=>x.id===id),q=Math.max(1,+(IT&&IT.qty)||1);if(j[S.mode][id]){delete j[S.mode][id];for(let k=1;k<=q;k++)delete j[S.mode][id+"#"+k];}else{const t=Date.now();j[S.mode][id]=t;if(q>1)for(let k=1;k<=q;k++)j[S.mode][id+"#"+k]=j[S.mode][id+"#"+k]||t;}save();renderHeader();renderList();return;}
   const pk=e.target.closest("[data-pick]");
   if(pk){const id=pk.dataset.pick;if(!j.itemIds)j.itemIds=S.items.map(i=>i.id);j.itemIds=j.itemIds.includes(id)?j.itemIds.filter(x=>x!==id):j.itemIds.concat(id);if(j.itemIds.length===S.items.length)j.itemIds=null;save();renderHeader();renderList();}
 });
