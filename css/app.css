@@ -883,3 +883,4 @@ nav.tabs .pill{display:none}
 .ac-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ac-l input{min-height:34px!important;padding:4px 10px!important;font-size:14px!important;background:var(--fill)!important;border-radius:8px!important}
 .ac-l input.g{color:var(--blue);font-weight:600}
+#eC.auto{color:var(--blue);font-weight:600}

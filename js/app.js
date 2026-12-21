@@ -552,7 +552,10 @@ $("#gearBody").addEventListener("click",async e=>{
     S.items=S.items.filter(i=>i.id!==it.id);S.jobs.forEach(j=>{if(j.itemIds)j.itemIds=j.itemIds.filter(x=>x!==it.id);delete j.out[it.id];delete j.in[it.id];});save();render();}
   if(ed){const it=S.items.find(i=>i.id===ed.dataset.edit);
     sheet({html:`<h3>แก้อุปกรณ์</h3><input type="text" id="eN" value="${esc(it.name)}" aria-label="ชื่อ"><input type="text" id="eC" value="${esc(it.cat)}" list="catList" aria-label="หมวด"><input type="text" id="eK" value="${esc(it.code)}" aria-label="รหัส" style="font-family:var(--f-code)"><label class="f">จำนวนที่มี (ใช้ป้ายเดียวกัน)<input type="number" id="eQ" min="1" max="999" value="${Math.max(1,+it.qty||1)}" inputmode="numeric"></label><p class="note">เปลี่ยนรหัสแล้วต้องพิมพ์ป้ายใหม่</p><div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">บันทึก</button></div>`,
-      bind:(el,close)=>{el.querySelector('[data-v="0"]').onclick=()=>close();el.querySelector('[data-v="1"]').onclick=()=>{
+      bind:(el,close)=>{const ec=el.querySelector("#eC"),en=el.querySelector("#eN");
+        const fill=()=>{if(ec.value&&ec.value!=="อื่น ๆ"&&ec.dataset.auto!=="1")return;const g=guessCat(en.value,it.id);if(g){ec.value=g;ec.dataset.auto="1";ec.classList.add("auto");}};fill();
+        en.addEventListener("input",fill);ec.addEventListener("input",()=>{ec.dataset.auto="";ec.classList.remove("auto");});
+        el.querySelector('[data-v="0"]').onclick=()=>close();el.querySelector('[data-v="1"]').onclick=()=>{
         const k=norm(el.querySelector("#eK").value);if(!k)return;if(k!==norm(it.code)&&byCode(k)){toast("รหัส "+k+" ถูกใช้แล้ว");return;}
         const IT=S.items.find(x=>x.id===it.id)||it;IT.name=el.querySelector("#eN").value.trim()||IT.name;IT.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";IT.code=k;const q=Math.min(999,Math.max(1,parseInt(el.querySelector("#eQ").value)||1));if(q>1)IT.qty=q;else delete IT.qty;save();render();close();return;it.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";it.code=k;save();render();close();};}});}
 });
