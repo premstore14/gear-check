@@ -875,3 +875,11 @@ nav.tabs .pill{display:none}
 .cdprev div{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:7px 12px;border-top:.5px solid var(--sep)}
 .cdprev div:first-child{border-top:0}.cdprev span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cdprev .old{color:var(--label3);text-decoration:line-through}.cdprev .new{color:var(--blue);font-weight:700}.cdprev b{color:var(--label3)}
+#gCat.auto{color:var(--blue)}
+.ac{background:color-mix(in srgb,var(--blue) 8%,var(--card));border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;border:1px solid color-mix(in srgb,var(--blue) 22%,transparent)}
+.ac-h{display:flex;gap:10px;align-items:center}.ac-h>span{font-size:22px}.ac-h b{display:block;font-size:16px}.ac-h small{font-size:13px;color:var(--label2)}
+.ac-l{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto}
+.ac-l label{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px;align-items:center;background:var(--card);border-radius:10px;padding:6px 6px 6px 12px;font-size:14px}
+.ac-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-l input{min-height:34px!important;padding:4px 10px!important;font-size:14px!important;background:var(--fill)!important;border-radius:8px!important}
+.ac-l input.g{color:var(--blue);font-weight:600}

@@ -181,20 +181,57 @@ const byCode=c=>{const n=norm(c);return byCode0(n)||(/-\d{2,3}$/.test(n)?byCode0
 const unitCode=(code,k)=>code+"-"+String(k).padStart(2,"0");
 const cats=()=>Array.from(new Set(S.items.map(i=>i.cat||"อื่น ๆ"))).sort((a,b)=>a.localeCompare(b,"th"));
 const catColor=c=>{let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))>>>0;return TAPE[h%TAPE.length];};
-const CAT_DICT=[[/ขาตั้งไฟ|ขาไฟ|light ?stand|c-?stand|ซีสแตนด์/i,"LST"],[/รีเฟล็?ก?เตอร์|รีเฟล|reflector|แผ่นสะท้อน/i,"RFL"],[/ซอฟต์?บ็?อกซ์|softbox|โคม|dome/i,"SBX"],[/ผ้า|diffus|scrim|flag|ธง|frame/i,"DIF"],[/กระสอบทราย|sandbag|ถุงทราย/i,"SBG"],[/ปลั๊ก|สายไฟ|power ?cable|extension/i,"PWR"],[/ขาตั้งกล้อง|tripod/i,"TRI"],[/ขาตั้งไมค์|บูม|boom/i,"BOM"],[/กล้อง|camera|body/i,"CAM"],[/เลนส์|lens/i,"LEN"],[/แบต|battery|ถ่าน|power|ไฟเลี้ยง/i,"BAT"],[/ไฟ|light|led/i,"LGT"],[/เสียง|ไมค์|mic|audio|sound/i,"SND"],[/ขาตั้ง|tripod|stand|ขา/i,"STD"],[/กริป|grip|rig|ริก/i,"GRP"],[/จอ|monitor/i,"MON"],[/การ์ด|card|memory|ssd|hdd|storage/i,"MEM"],[/สาย|cable|hdmi|sdi/i,"CBL"],[/กิมบอล|gimbal|stab/i,"GIM"],[/ฟิลเตอร์|filter|nd/i,"FLT"],[/โดรน|drone/i,"DRN"],[/wireless|ไร้สาย|ส่งภาพ/i,"WLS"],[/โฟลว์|focus|follow/i,"FCS"],[/กระเป๋า|case|bag/i,"BAG"],[/อื่น|other|misc/i,"GEN"]];
+const CAT_DICT=[[/ขาตั้งไฟ|ขาไฟ|light ?stand|c-?stand|ซีสแตนด์/i,"LST"],[/รีเฟล็?ก?เตอร์|รีเฟล|reflector|แผ่นสะท้อน/i,"RFL"],[/ซอฟต์?บ็?อกซ์|softbox|โคม|dome/i,"SBX"],[/ผ้า|diffus|scrim|flag|ธง|frame/i,"DIF"],[/กระสอบทราย|sandbag|ถุงทราย/i,"SBG"],[/ปลั๊ก|สายไฟ|power ?cable|extension/i,"PWR"],[/ขาตั้งกล้อง|tripod/i,"TRI"],[/ขาตั้งไมค์|บูม|boom/i,"BOM"],[/กล้อง|camera|body/i,"CAM"],[/เลนส์|lens/i,"LEN"],[/แบต|battery|ถ่าน|power|ไฟเลี้ยง/i,"BAT"],[/ไฟ|light|led/i,"LGT"],[/เสียง|ไมค์|mic|audio|sound/i,"SND"],[/ขาตั้ง|tripod|stand|ขา/i,"STD"],[/กริป|grip|rig|ริก/i,"GRP"],[/จอ|monitor/i,"MON"],[/การ์ด|card|memory|ssd|hdd|storage/i,"MEM"],[/^สาย|สายสัญญาณ|cable|hdmi|sdi/i,"CBL"],[/กิมบอล|gimbal|stab/i,"GIM"],[/ฟิลเตอร์|filter|nd/i,"FLT"],[/โดรน|drone/i,"DRN"],[/wireless|ไร้สาย|ส่งภาพ/i,"WLS"],[/โฟลว์|ฟอลโลว์|focus|follow/i,"FCS"],[/กระเป๋า|case|bag/i,"BAG"],[/อื่น|other|misc/i,"GEN"]];
 function catPrefix(cat){const mp=catMap();return mp[cat]||catPrefix0(cat);}
 function catMap(){const fixed=ST().catPrefix||{},out={},used=new Set();const all=cats();
   all.forEach(c=>{if(fixed[c]){out[c]=fixed[c];used.add(fixed[c]);}});
   all.forEach(c=>{if(out[c])return;let p=catPrefix0(c),k=0;const base=p;while(used.has(p)){k++;p=base.slice(0,2)+(k<10?k:String.fromCharCode(55+k));}out[c]=p;used.add(p);});return out;}
 function catPrefix0(cat){const m=(ST().catPrefix||{})[cat];if(m)return m;const c=String(cat||"");for(const [re,p] of CAT_DICT)if(re.test(c))return p;
   const en=c.toUpperCase().replace(/[^A-Z]/g,"");if(en.length>=3)return(en[0]+en.slice(1).replace(/[AEIOU]/g,"")+en.slice(1)).slice(0,3);return "GEN";}
+// เดาหมวดจากชื่อรุ่น: 1) จำจากของที่เคยจัดหมวดไว้ 2) รายชื่อยี่ห้อ/รุ่นในกองถ่าย
+const GEAR_DICT=[
+ [/c-?stand|light ?stand|ขาตั้งไฟ|ขาไฟ|combo stand|baby stand|avenger|matthews/i,"ขาตั้งไฟ"],
+ [/reflector|รีเฟล|5-?in-?1|แผ่นสะท้อน/i,"รีเฟล็กเตอร์"],
+ [/softbox|lantern|light ?dome|ซอฟต์บ็อกซ์|โคม|parabolic|fresnel attach|spotlight mount/i,"ซอฟต์บ็อกซ์"],
+ [/sand ?bag|กระสอบทราย/i,"กระสอบทราย"],
+ [/butterfly|scrim|flag|diffusion|ผ้า|silk|grid cloth|floppy/i,"ผ้า/ธง"],
+ [/tripod|sachtler|manfrotto|miller|o'?connor|ขาตั้งกล้อง|fluid head/i,"ขาตั้งกล้อง"],
+ [/gimbal|ronin|\brs ?[234]\b|crane|dji rs|zhiyun|กิมบอล/i,"กิมบอล"],
+ [/mavic|inspire|avata|drone|โดรน|dji mini|dji air/i,"โดรน"],
+ [/smallhd|atomos|ninja|shogun|monitor|จอ|feelworld|portkeys|cine ?7|ultra ?7/i,"จอ"],
+ [/hollyland|teradek|cvw|accsoon|vaxis|wireless video|ส่งภาพ/i,"ส่งภาพไร้สาย"],
+ [/nucleus|tilta.*focus|follow ?focus|dji focus|arri wcu|โฟกัส/i,"ฟอลโลว์โฟกัส"],
+ [/cfexpress|sd ?card|sdxc|cfast|ssd|samsung t[579]|sandisk|การ์ด|memory|card reader/i,"การ์ด/สตอเรจ"],
+ [/np-?f\d|np-?fz|fz-?100|fz100|v-?mount|gold ?mount|b-?mount|lp-?e6|bp-?u|battery|แบต|core ?swx|idx|anton|charger|ที่ชาร์จ/i,"แบต"],
+ [/rode|sennheiser|deity|zoom h\d|zoom f\d|tascam|sound ?devices|lav|lavalier|boom|ไมค์|mic|shotgun|mke ?\d|ntg|wireless go|comtica|saramonic/i,"เสียง"],
+ [/aputure|amaran|godox|nanlite|nanguang|astera|kino ?flo|arri sky|skypanel|litepanel|quasar|zhiyun molus|ls ?\d+|600d|300d|1200d|tube light|ไฟ|light|led panel|pavotube/i,"ไฟ"],
+ [/\bgm\b|g master|zeiss|sigma|tamron|samyang|rokinon|cooke|laowa|xeen|dzofilm|sirui|atlas|canon rf ?\d|ef ?\d|\d+-\d+ ?mm|\d+ ?mm|f ?\/?\d\.\d|t ?\d\.\d|เลนส์|lens|anamorphic/i,"เลนส์"],
+ [/nd ?filter|vnd|polar|black ?pro|mist|ฟิลเตอร์|filter|matte ?box/i,"ฟิลเตอร์"],
+ [/cage|rig|tilta|smallrig|top handle|baseplate|easyrig|shoulder|กริป|ริก/i,"ริก/กริป"],
+ [/hdmi|sdi|cable|สาย|usb-?c|xlr|d-?tap/i,"สาย"],
+ [/a7 ?s|a7 ?r|a7 ?iv|a7 ?c|a7s3|a7siii|fx ?3|fx ?30|fx ?6|fx ?9|venice|burano|alexa|amira|arri|red |komodo|v-?raptor|raptor|canon c ?\d|eos r|r5|r6|bmpcc|pocket 6k|pocket 4k|blackmagic|ursa|gh[56]|s1h|lumix|fujifilm|x-?h2|x-?t[45]|z ?cam|zcam|gopro|osmo|pocket 3|camera|กล้อง|body/i,"กล้อง"],
+ [/case|pelican|nanuk|bag|กระเป๋า|กล่อง/i,"กระเป๋า/เคส"],
+ [/ปลั๊ก|power ?strip|extension|โรล|ปลั๊กพ่วง/i,"ปลั๊กไฟ"]];
+const tok=n=>String(n||"").toLowerCase().replace(/[^a-z0-9ก-๙ ]+/g," ").split(/\s+/).filter(w=>w.length>=2);
+function guessCat(name,skipId){const t=tok(name);if(!t.length)return "";
+  const score={};S.items.forEach(i=>{if(i.id===skipId||!i.cat||i.cat==="อื่น ๆ")return;const it=tok(i.name);
+    if(it[0]&&it[0]===t[0])score[i.cat]=(score[i.cat]||0)+3;if(it[1]&&t[1]&&it[0]===t[0]&&it[1]===t[1])score[i.cat]=(score[i.cat]||0)+3;
+    t.forEach(w=>{if(w.length>=3&&it.includes(w))score[i.cat]=(score[i.cat]||0)+1;});});
+  const best=Object.entries(score).sort((a,b)=>b[1]-a[1])[0];if(best&&best[1]>=3)return best[0];
+  for(const [re,c] of GEAR_DICT)if(re.test(name)){const ex=cats().find(x=>x===c||x.split("/")[0]===c.split("/")[0]);return ex||c;}
+  return "";}
 const studioPrefix=()=>norm(ST().codePrefix||"BNS").replace(/[^A-Z0-9]/g,"")||"BNS";
 const mkCode=(cat,n)=>studioPrefix()+"-"+catPrefix(cat)+"-"+String(n).padStart(3,"0");
 function nextCode(cat){cat=cat||"อื่น ๆ";let n=1;const u=new Set(S.items.map(i=>norm(i.code)));while(u.has(mkCode(cat,n)))n++;return mkCode(cat,n);}
 function openCodes(){const t=ST();const cs=cats();const pre=Object.assign({},t.catPrefix||{});
   const plan=()=>{const sp=(document.querySelector("#cdS")||{}).value;const save=Object.assign({},S.settings);S.settings=Object.assign({},S.settings||{},{codePrefix:sp||t.codePrefix||"BNS",catPrefix:pre});
     const cnt={},out=[];[...S.items].sort((a,b)=>(a.cat||"").localeCompare(b.cat||"","th")||String(a.code).localeCompare(String(b.code),undefined,{numeric:true})).forEach(i=>{const c=i.cat||"อื่น ๆ";cnt[c]=(cnt[c]||0)+1;out.push([i,mkCode(c,cnt[c])]);});S.settings=save;return out;};
+  const unc=S.items.filter(i=>!i.cat||i.cat==="อื่น ๆ").map(i=>({i,g:guessCat(i.name,i.id)}));
   sheet({html:`<h3>รหัสอุปกรณ์</h3><p>รูปแบบ <b>สตูดิโอ-หมวด-ลำดับ</b> เช่น <code>BNS-CAM-001</code> ชิ้นย่อยต่อท้าย <code>-01</code></p>
+    ${unc.length?`<div class="ac"><div class="ac-h"><span>✨</span><div><b>จัดหมวดอัตโนมัติ</b><small>${unc.length} ชิ้นยังไม่มีหมวด ระบบเดาจากชื่อรุ่นให้ ตรวจแล้วกดใช้</small></div></div>
+      <div class="ac-l">${unc.map((x,k)=>`<label><span>${esc(x.i.name)}</span><input type="text" data-ac="${k}" list="acCats" value="${esc(x.g)}" placeholder="อื่น ๆ" class="${x.g?"g":""}"></label>`).join("")}</div>
+      <datalist id="acCats">${[...new Set([...cats().filter(c=>c!=="อื่น ๆ"),...GEAR_DICT.map(d=>d[1])])].map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+      <button type="button" class="btn sm" id="acGo">ใช้หมวดที่เสนอ</button></div>`:""}
     <label class="f">ตัวย่อสตูดิโอ (2–4 ตัว)<input type="text" id="cdS" maxlength="4" value="${esc(t.codePrefix||"BNS")}" style="text-transform:uppercase"></label>
     <h4>ตัวย่อแต่ละหมวด (3 ตัว)</h4><div class="cdgrid">${cs.map(c=>`<label class="cdc"><span><i class="swatch" style="background:${catColor(c)}"></i>${esc(c)}</span><input type="text" maxlength="3" data-cp="${esc(c)}" value="${esc(catPrefix(c))}"></label>`).join("")}</div>
     <h4>ตัวอย่างหลังเปลี่ยน</h4><div class="cdprev" id="cdPrev"></div>
@@ -203,6 +240,7 @@ function openCodes(){const t=ST();const cs=cats();const pre=Object.assign({},t.c
   bind:(el,close)=>{const draw=()=>{const p=plan();el.querySelector("#cdPrev").innerHTML=p.slice(0,60).map(([i,c])=>`<div><span>${esc(i.name)}</span><code class="old">${esc(i.code)}</code><b>→</b><code class="new">${esc(c)}</code></div>`).join("")+(p.length>60?`<p class="note">และอีก ${p.length-60} รายการ</p>`:"");};
     el.addEventListener("input",e=>{const x=e.target;if(x.dataset.cp!=null){x.value=x.value.toUpperCase().replace(/[^A-Z0-9]/g,"");if(x.value)pre[x.dataset.cp]=x.value;else delete pre[x.dataset.cp];}if(x.id==="cdS")x.value=x.value.toUpperCase().replace(/[^A-Z0-9]/g,"");draw();});draw();
     el.querySelector('[data-v="0"]').onclick=close;
+    const ag=el.querySelector("#acGo");if(ag)ag.onclick=()=>{let n=0;el.querySelectorAll("[data-ac]").forEach(x=>{const v=x.value.trim();if(v&&v!=="อื่น ๆ"){unc[+x.dataset.ac].i.cat=v;n++;}});save();render();close();toast("จัดหมวดแล้ว "+n+" ชิ้น");setTimeout(openCodes,250);};
     el.querySelector('[data-v="1"]').onclick=()=>{const p=plan(),nc=new Set(p.map(x=>x[1]));if(nc.size!==p.length){toast("รหัสซ้ำ ตรวจตัวย่อหมวดอีกครั้ง");return;}
       const al=Object.assign({},(S.settings||{}).codeAlias||{});p.forEach(([i,c])=>{if(norm(i.code)!==c)al[norm(i.code)]=i.id;i.code=c;});nc.forEach(c=>delete al[c]);
       setST({codePrefix:el.querySelector("#cdS").value||"BNS",catPrefix:pre,codeAlias:al});save();close();render();toast("เปลี่ยนรหัสแล้ว "+p.length+" รายการ");};}});}
@@ -498,8 +536,10 @@ $("#listBody").addEventListener("click",e=>{
 $("#pickBtn").onclick=()=>{picking=!picking;renderList();};
 $("#resetBtn").onclick=async()=>{if(await confirmSheet("ล้างการเช็ก"+(S.mode==="out"?"ออกกอง":"เก็บกลับ")+"?","ของงาน "+job().name+" ทั้งหมด","ล้างการเช็ก",true)){job()[S.mode]={};save();render();}};
 
-document.addEventListener("input",e=>{if(e.target.id==="gCat"||e.target.id==="gName"){const g=$("#gCode");if(g)g.placeholder="รหัสอัตโนมัติ: "+nextCode($("#gCat").value.trim()||"อื่น ๆ");}});
-function addItem(name,cat,code,qty){code=norm(code)||nextCode(cat);if(byCode(code)){toast("รหัส "+code+" ถูกใช้แล้ว");return false;}const it={id:uid(),name:name.trim(),cat:(cat||"").trim()||"อื่น ๆ",code};const q=Math.min(999,Math.max(1,parseInt(qty)||1));if(q>1)it.qty=q;S.items.push(it);return true;}
+document.addEventListener("input",e=>{if(e.target.id==="gName"){const gc=$("#gCat");if(gc&&(!gc.value||gc.dataset.auto==="1")){const g=guessCat(e.target.value);gc.value=g;gc.dataset.auto=g?"1":"";gc.classList.toggle("auto",!!g);}}
+  if(e.target.id==="gCat"){e.target.dataset.auto="";e.target.classList.remove("auto");}
+  if(e.target.id==="gCat"||e.target.id==="gName"){const g=$("#gCode");if(g)g.placeholder="รหัสอัตโนมัติ: "+nextCode($("#gCat").value.trim()||"อื่น ๆ");}});
+function addItem(name,cat,code,qty){code=norm(code)||nextCode(cat);if(byCode(code)){toast("รหัส "+code+" ถูกใช้แล้ว");return false;}const it={id:uid(),name:name.trim(),cat:(cat||"").trim()||guessCat(name)||"อื่น ๆ",code};const q=Math.min(999,Math.max(1,parseInt(qty)||1));if(q>1)it.qty=q;S.items.push(it);return true;}
 $("#gAdd").onclick=()=>{const n=$("#gName").value.trim();if(!n){$("#gName").focus();return;}
   if(addItem(n,$("#gCat").value,$("#gCode").value,$("#gQty").value)){save();toast("เพิ่ม "+n);$("#gName").value="";$("#gCode").value="";$("#gQty").value="";$("#gName").focus();renderGear();renderHeader();}};
 $("#bulkAdd").onclick=()=>{let a=0;$("#bulk").value.split(/\n/).forEach(l=>{const[n,c,q]=l.split(",").map(s=>(s||"").trim());if(!n)return;const k=Math.min(Math.max(parseInt(q)||1,1),50);for(let x=1;x<=k;x++)if(addItem(k>1?n+" #"+x:n,c,""))a++;});
