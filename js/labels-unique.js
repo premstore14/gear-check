@@ -18,9 +18,9 @@
     function mark(x,y,mw,mh){
       x=Math.round(x);y=Math.round(y);mw=Math.floor(mw);mh=Math.floor(mh);
       if(type==="qr"){
-        const host=document.createElement("div"),q=new QRCode(host,{text:item.code,width:64,height:64,correctLevel:QRCode.CorrectLevel.M}),m=q._oQRCode,n=m.getModuleCount(),s=Math.floor(Math.min(mw,mh)/(n+8));
+        const host=document.createElement("div"),q=new QRCode(host,{text:item.code,width:64,height:64,correctLevel:QRCode.CorrectLevel.M}),m=q._oQRCode,n=m.getModuleCount(),s=Math.floor(Math.min(mw,mh)/(n+4));
         if(s<2)throw Error("รหัสยาวเกินป้ายขนาดนี้ เลือกป้ายใหญ่ขึ้น");
-        const ox=x+Math.floor((mw-(n+8)*s)/2)+4*s,oy=y+Math.floor((mh-(n+8)*s)/2)+4*s;
+        const ox=x+Math.floor((mw-(n+4)*s)/2)+2*s,oy=y+Math.floor((mh-(n+4)*s)/2)+2*s;
         for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(m.isDark(r,k))g.fillRect(ox+k*s,oy+r*s,s,s);
       }else{
         const b=document.createElement("canvas");JsBarcode(b,item.code,{format:"CODE128",width:1,height:1,margin:0,displayValue:false});

@@ -271,6 +271,8 @@
         <select id="nSize" aria-label="ขนาดม้วนสติกเกอร์"></select>
         <div class="mode" role="group" aria-label="แนวป้าย" id="nOrient"><button data-o="land" aria-pressed="false">▭ แนวนอน</button><button data-o="port" aria-pressed="true">▯ แนวตั้ง</button></div>
       </div>
+      <div class="pairrow" id="lPair"><label class="prh"><span><b>ม้วน 2 ดวง</b><small>รวมป้ายทีละคู่เป็นไฟล์เดียว พิมพ์ครั้งเดียวได้ 2 ดวง</small></span><input type="checkbox" id="lpOn"></label>
+        <div class="lpx" hidden><div class="mode" role="group" aria-label="การเรียง"><button data-pd="h">◫ ซ้าย–ขวา</button><button data-pd="v">⊟ บน–ล่าง</button></div><label class="lpg">ช่องว่างระหว่างดวง<input type="number" id="lpGap" min="0" max="10" step="0.5" inputmode="decimal"> มม.</label><p class="note" id="lpTip"></p></div></div>
       <div class="rotrow"><span><b>หมุนตอนพิมพ์</b><small>ดีไซน์เหมือนเดิม แต่ไฟล์ที่พิมพ์หมุนให้ตรงเครื่อง</small></span><div class="mode" role="group" aria-label="หมุนตอนพิมพ์" id="lRot"><button data-r="0">ไม่หมุน</button><button data-r="90">↻ 90°</button><button data-r="270">↺ 90°</button></div></div>
       <select id="lSize" aria-label="ขนาดป้าย">
         <option value="40">ป้ายกลาง (กว้าง 4 ซม.)</option>

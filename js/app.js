@@ -621,8 +621,8 @@ function orient(z){const big=Math.max(z.wMM,z.hMM),sm=Math.min(z.wMM,z.hMM);if(n
 function naturalOrient(){const v=$("#nSize").value;if(v==="custom"){nOrient="";return;}const[a,b]=v.split("x").map(Number);nOrient=a>=b?"land":"port";}
 const NIIM_DPMM=m=>m==="BP"?300/25.4:8;
 const NIIM={
-  BP:[["40x20","40 × 20 มม."],["50x80","50 × 80 มม."],["50x70","50 × 70 มม."],["50x50","50 × 50 มม."],["50x40","50 × 40 มม."],["40x60","40 × 60 มม."],["40x40","40 × 40 มม."],["50x30","50 × 30 มม."],["40x30","40 × 30 มม."],["50x20","50 × 20 มม."],["30x20","30 × 20 มม."],["30x15","30 × 15 มม."],["25x15","25 × 15 มม."]],
-  B:[["50x30","50 × 30 มม."],["50x80","50 × 80 มม."],["50x70","50 × 70 มม."],["50x50","50 × 50 มม."],["50x40","50 × 40 มม."],["40x60","40 × 60 มม."],["40x40","40 × 40 มม."],["40x30","40 × 30 มม."],["50x20","50 × 20 มม."],["40x20","40 × 20 มม."],["30x20","30 × 20 มม."],["30x15","30 × 15 มม."],["25x15","25 × 15 มม."]],
+  BP:[["40x20","40 × 20 มม."],["50x80","50 × 80 มม."],["50x70","50 × 70 มม."],["50x50","50 × 50 มม."],["50x40","50 × 40 มม."],["40x60","40 × 60 มม."],["40x40","40 × 40 มม."],["50x30","50 × 30 มม."],["40x30","40 × 30 มม."],["50x20","50 × 20 มม."],["30x20","30 × 20 มม."],["40x15","40 × 15 มม."],["30x15","30 × 15 มม."],["25x15","25 × 15 มม."]],
+  B:[["50x30","50 × 30 มม."],["50x80","50 × 80 มม."],["50x70","50 × 70 มม."],["50x50","50 × 50 มม."],["50x40","50 × 40 มม."],["40x60","40 × 60 มม."],["40x40","40 × 40 มม."],["40x30","40 × 30 มม."],["50x20","50 × 20 มม."],["40x20","40 × 20 มม."],["30x20","30 × 20 มม."],["40x15","40 × 15 มม."],["30x15","30 × 15 มม."],["25x15","25 × 15 มม."]],
   D:[["40x12","12 × 40 มม."],["30x12","12 × 30 มม."],["22x12","12 × 22 มม."],["40x14","14 × 40 มม."],["30x14","14 × 30 มม."],["50x15","15 × 50 มม."],["30x15","15 × 30 มม."]]
 };
 function fillNiimSizes(){
@@ -761,9 +761,25 @@ let lblRot=(()=>{try{return +localStorage.getItem("gear-lbl-rot")||0;}catch(e){r
 async function rotPng(blob,deg){if(!deg)return blob;const bmp=await createImageBitmap(blob);const c=document.createElement("canvas");c.width=bmp.height;c.height=bmp.width;const x=c.getContext("2d");
   x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(bmp,-bmp.width/2,-bmp.height/2);return await new Promise(r=>c.toBlob(r,"image/png"));}
 async function printPng(item,type,sz){return rotPng(await labelPng(item,type,sz),lblRot);}
+let lblPair=(()=>{try{return JSON.parse(localStorage.getItem("gear-lbl-pair")||"null")||{on:false,dir:"h",gap:2};}catch(e){return{on:false,dir:"h",gap:2};}})();
+async function pairPng(a,b,sz){const A=await createImageBitmap(await labelPng(a,lType,sz)),B=b?await createImageBitmap(await labelPng(b,lType,sz)):null;
+  const pxmm=A.width/Math.max(1,sz.wMM||40),g=Math.round((+lblPair.gap||0)*pxmm),h=lblPair.dir==="h";
+  const c=document.createElement("canvas");c.width=h?A.width*2+g:A.width;c.height=h?A.height:A.height*2+g;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+  x.drawImage(A,0,0);if(B)x.drawImage(B,h?A.width+g:0,h?0:A.height+g);
+  return rotPng(await new Promise(r=>c.toBlob(r,"image/png")),lblRot);}
+const lname=it=>(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name);
+async function printJobs(items,z,prog){const out=[];
+  if(!lblPair.on){for(let k=0;k<items.length;k++){prog&&prog(k+1,items.length);out.push([lname(items[k])+"_"+sizeTag(z)+".png",await printPng(items[k],lType,z)]);}return out;}
+  for(let k=0;k<items.length;k+=2){prog&&prog(k/2+1,Math.ceil(items.length/2));const a=items[k],b=items[k+1];out.push([lname(a)+(b?"+"+fname(b.code):"")+"_x2_"+sizeTag(z)+".png",await pairPng(a,b,z)]);}return out;}
 const paintRot=()=>{$$("#lRot [data-r]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r===lblRot));const w=$("#labels");if(w)w.dataset.rot=lblRot||"";};
 $("#lRot").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;lblRot=+b.dataset.r;try{localStorage.setItem("gear-lbl-rot",lblRot);}catch(err){}paintRot();toast(lblRot?"ไฟล์ที่พิมพ์จะหมุน "+(lblRot===90?"ตามเข็ม":"ทวนเข็ม")+" 90°":"พิมพ์ตามแนวที่เห็น");});
 paintRot();
+const paintPair=()=>{const P=$("#lPair");if(!P)return;P.querySelector("#lpOn").checked=lblPair.on;P.querySelectorAll("[data-pd]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.pd===lblPair.dir));P.querySelector("#lpGap").value=lblPair.gap;P.querySelector(".lpx").hidden=!lblPair.on;
+  const z=(()=>{try{return getSz();}catch(e){return null;}})();const t=P.querySelector("#lpTip");if(t&&z)t.textContent=lblPair.on?`พิมพ์ครั้งละ 2 ดวง · ไฟล์ละ ${lblPair.dir==="h"?(z.wMM*2+ +lblPair.gap)+"×"+z.hMM:z.wMM+"×"+(z.hMM*2+ +lblPair.gap)} มม.`:"";};
+const savePair=()=>{try{localStorage.setItem("gear-lbl-pair",JSON.stringify(lblPair));}catch(e){}paintPair();};
+$("#lPair").addEventListener("change",e=>{if(e.target.id==="lpOn")lblPair.on=e.target.checked;if(e.target.id==="lpGap")lblPair.gap=Math.max(0,Math.min(10,parseFloat(e.target.value)||0));savePair();});
+$("#lPair").addEventListener("click",e=>{const b=e.target.closest("[data-pd]");if(b){lblPair.dir=b.dataset.pd;savePair();}});
+paintPair();
 async function labelPng(item,type,sz){
   sz=sz||getSz();
   if(ST().lblStyle==="bold")return window.GearBoldLabel(item,type,sz,ST());
@@ -777,7 +793,7 @@ async function labelPng(item,type,sz){
   let u=type==="bar"?W/1.5:W;if(fixedH)u=Math.min(u,fixedH/(type==="bar"?.8:1.25));
   const pad=Math.round(u*.05),cat=item.cat||"อื่น ๆ";
   let mark;
-  if(type==="qr"){const d=document.createElement("div");new QRCode(d,{text:item.code,width:512,height:512,correctLevel:QRCode.CorrectLevel.M});mark=d.querySelector("canvas")||d.querySelector("img");}
+  if(type==="qr"){const d=document.createElement("div"),q=new QRCode(d,{text:item.code,width:64,height:64,correctLevel:QRCode.CorrectLevel.M}),m=q._oQRCode,n=m.getModuleCount(),k=Math.ceil(512/n);mark=document.createElement("canvas");mark.width=mark.height=n*k;const mx=mark.getContext("2d");mx.fillStyle="#fff";mx.fillRect(0,0,n*k,n*k);mx.fillStyle="#000";for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(m.isDark(r,cc))mx.fillRect(cc*k,r*k,k,k);}
   else{mark=document.createElement("canvas");JsBarcode(mark,item.code,{format:"CODE128",width:4,height:240,margin:0,displayValue:false,background:"#ffffff",lineColor:"#000000"});}
   const hdH=Math.round(u*.1),nameSize=Math.round(u*.068),codeSize=Math.round(u*.058),lh=Math.round(nameSize*1.18);
   const g1=Math.round(u*.06),g2=Math.round(u*.05),gc=Math.round(nameSize*.25),codeH=Math.round(codeSize*1.2);
@@ -808,7 +824,7 @@ async function labelPng(item,type,sz){
   ctx.fillText(cat,pad,hdH/2+1);
   const sw=Math.round(hdH*.34);ctx.fillStyle=catColor(cat);ctx.fillRect(W-pad-sw,(hdH-sw)/2,sw,sw);
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(mark,(W-mw)/2,markTop,mw,mh);
+  ctx.imageSmoothingEnabled=false,ctx.drawImage(mark,(W-mw)/2,markTop,mw,mh);
   ctx.fillStyle="#000";ctx.textBaseline="top";
   ctx.font=`700 ${nameSize}px "Chakra Petch","Noto Sans Thai",Tahoma,sans-serif`;
   lines.forEach((l,n)=>ctx.fillText(l,pad,nameTop+n*lh));
@@ -833,9 +849,7 @@ $("#labEach").onclick=async()=>{
   const items=labItems();if(!items.length)return;
   const btn=$("#labEach"),txt=btn.textContent;btn.disabled=true;const z=getSz();
   try{
-    const list=[];
-    for(let k=0;k<items.length;k++){const it=items[k];btn.textContent="สร้างรูป "+(k+1)+"/"+items.length;
-      list.push([(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",await printPng(it,lType,z)]);}
+    const list=await printJobs(items,z,(a,n)=>btn.textContent="สร้างรูป "+a+"/"+n);
     btn.textContent=txt;
     const r=await saveFiles(list);if(r==="ok")toast("บันทึก "+list.length+" รูป");
   }catch(err){toast("สร้างรูปไม่สำเร็จ");}
@@ -847,11 +861,8 @@ $("#labImg").onclick=async()=>{
   const btn=$("#labImg"),txt=btn.textContent;btn.disabled=true;
   try{
     const zip=new JSZip(),used=new Set(),z=getSz();
-    for(let k=0;k<items.length;k++){
-      btn.textContent="กำลังสร้างรูป "+(k+1)+"/"+items.length;
-      const it=items[k];let n=(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name);while(used.has(n))n+="_";used.add(n);
-      zip.file(n+".png",await printPng(it,lType,z));
-    }
+    const list=await printJobs(items,z,(a,n)=>btn.textContent="กำลังสร้างรูป "+a+"/"+n);
+    list.forEach(([n0,b])=>{let n=n0.replace(/\.png$/,"");while(used.has(n))n+="_";used.add(n);zip.file(n+".png",b);});
     btn.textContent="กำลังรวมไฟล์…";
     const blob=await zip.generateAsync({type:"blob"});
     const c=$("#lCat").value;
