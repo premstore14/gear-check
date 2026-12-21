@@ -45,11 +45,11 @@ function mk(style){return async function(item,type,sz,st){
       const fh=st.showFoot?u*.11:0;mark(ip,y,W-ip*2,H-y-ip-fh);if(fh){box(m,H-ip-fh,W-m*2,lw);T(st.phone?"ติดต่อ "+st.phone:"ทรัพย์สินของ "+org,W/2,H-ip-fh+gap*.5,W-ip*2,u*.055,{w:600,align:"center"});}}
   }else{
     // Bold v3: ชื่ออุปกรณ์ใหญ่สุด (ตัดขึ้นบรรทัดได้ 2 บรรทัด) > รหัส > โค้ดสแกน
-    const multi=item.unit!=null,sb=Math.round(((wide||tiny)?Math.min(H*.2,W*.09):W*.14)*(multi?1.35:1));box(0,0,sb,H);
+    const multi=item.unit!=null,sb=Math.round(((wide||tiny)?Math.min(H*.2,W*.09):W*.14)*(multi?(tiny?1.15:1.35):1));box(0,0,sb,H);
     if(multi){g.save();g.fillStyle="#fff";g.translate(sb/2,H/2);g.rotate(-Math.PI/2);g.textBaseline="middle";T(String(item.unit),0,0,H-p*2,sb*.9,{mono:1,align:"center"});g.restore();g.textBaseline="top";g.fillStyle="#000";}
     else{g.save();g.fillStyle="#fff";g.translate(sb/2,H/2);g.rotate(-Math.PI/2);g.textBaseline="middle";
     T(((st.showCat?item.cat:org)||"").toUpperCase(),0,0,H-p*2,sb*.66,{align:"center"});g.restore();g.textBaseline="top";}
-    const P=Math.round(dpmm*(tiny?1.6:2.4));p=P;const code=String(item.code),x0=sb+P,aw=W-x0-P;
+    const P=Math.round(dpmm*(tiny?1.2:2.4));p=P;const code=String(item.code),x0=sb+P,aw=W-x0-P;
     // ชื่อ: หาขนาดใหญ่สุดที่ใส่ได้ใน w×h ไม่เกิน 2 บรรทัด
     let nS=99;const name=(x,y,w,h,maxS)=>{const words=String(item.name||"").split(/(\s+)/);let s=Math.min(maxS,h);
       const wrap=z=>{g.font=F(z,700);const L=[];let cur="";for(const t of words){const nx=cur+t;if(g.measureText(nx.trim()).width>w&&cur.trim()){L.push(cur.trim());cur=t.trim();}else cur=nx;}if(cur.trim())L.push(cur.trim());return L;};
@@ -57,9 +57,18 @@ function mk(style){return async function(item,type,sz,st){
       nS=s;g.font=F(s,700);L.slice(0,2).forEach((l,i)=>g.fillText(l,Math.round(x),Math.round(y+i*s*1.12)));return Math.min(L.length,2)*s*1.12;};
     const cd=(x,y,w,sz)=>{const z=T(code,x,y,w,Math.min(sz,nS*.8),{mono:1,w:700});if(multi&&st.showCat){g.font=F(z,700,1);const cw=g.measureText(code).width;T("· "+item.cat,x+cw+z*.5,y,w-cw-z*.5,z*.9,{w:600});}return z;};
     if(type==="qr"&&(wide||tiny)){
-      const q=H-p*2;mark(W-p-q,p,q,q);const tw=aw-q-gap;
-      const nh=name(x0,p,tw,H*(tiny?.56:.52),H*(tiny?.3:.24));cd(x0,p+nh+gap*.6,tw,H*(tiny?.2:.15));
-      if(!tiny)T(org,x0,H-p-u*.075,tw,u*.075,{w:500});
+      const q=tiny?Math.round((H-p*2)*.8):H-p*2;mark(W-p-q,Math.round((H-q)/2),q,q);const tw=aw-q-gap;
+      if(tiny){
+        // ป้ายเล็ก: ชื่อชิดบน · รหัสแยก 2 ชั้น (หัวรหัสเล็ก / เลขใหญ่) ชิดล่าง อ่านง่ายไม่ถูกตัด
+        const parts=code.match(/^(.*?-[A-Z0-9]{2,4})-(\d.*)$/)||[null,"",code];const pre=parts[1],num=parts[2];
+        let nz=Math.round(H*.3);g.font=F(nz,700,1);while(nz>7&&g.measureText(num).width>tw){nz--;g.font=F(nz,700,1);}
+        const ny=H-p-nz;g.fillText(num,Math.round(x0),Math.round(ny));
+        let pz=Math.round(Math.min(H*.17,nz*.62));if(pre){g.font=F(pz,600,1);while(pz>6&&g.measureText(pre).width>tw){pz--;g.font=F(pz,600,1);}g.fillText(pre,Math.round(x0),Math.round(ny-pz*1.15));}
+        const top=ny-(pre?pz*1.15:0)-gap*.7;box(x0,Math.round(top),Math.min(tw,nz*1.6),Math.max(2,Math.round(dpmm*.22)));
+        name(x0,p,tw,top-p-gap*.5,H*.4);
+      }else{
+      const nh=name(x0,p,tw,H*.52,H*.24);cd(x0,p+nh+gap*.6,tw,H*.15);
+      T(org,x0,H-p-u*.075,tw,u*.075,{w:500});}
     }else if(wide||tiny){
       const nh=name(x0,p,aw,H*(tiny?.34:.32),H*(tiny?.3:.17));const cy=p+nh+gap*.3;
       if(!tiny){cd(x0,cy,aw*.6,u*.11);T(org,W-p,cy+u*.02,aw*.38,u*.07,{w:500,align:"right"});}

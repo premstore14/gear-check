@@ -841,7 +841,7 @@ $("#labels").addEventListener("click",async e=>{
   const b=e.target.closest("[data-lid]");if(!b||b.classList.contains("busy"))return;
   const it=labItems().find(i=>i.id===b.dataset.lid);if(!it)return;
   b.classList.add("busy");
-  try{const z=getSz(),blob=await printPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}
+  try{const z=getSz();if(lblPair.on){const L=labItems(),ix=L.findIndex(x=>x.id===it.id),a0=ix>=0?L[ix-(ix%2)]:it,b0=ix>=0?L[ix-(ix%2)+1]:null;await saveFile(lname(a0)+(b0?"+"+fname(b0.code):"")+"_x2_"+sizeTag(z)+".png",await pairPng(a0,b0,z));}else{const blob=await printPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}}
   catch(err){toast(err.message||"สร้างรูปไม่สำเร็จ");}
   b.classList.remove("busy");
 });
