@@ -757,6 +757,13 @@ async function niimbotPng(item,type,sz){
   ctx.putImageData(im,0,0);
   return await new Promise(r=>c.toBlob(r,"image/png"));
 }
+let lblRot=(()=>{try{return +localStorage.getItem("gear-lbl-rot")||0;}catch(e){return 0;}})();
+async function rotPng(blob,deg){if(!deg)return blob;const bmp=await createImageBitmap(blob);const c=document.createElement("canvas");c.width=bmp.height;c.height=bmp.width;const x=c.getContext("2d");
+  x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(bmp,-bmp.width/2,-bmp.height/2);return await new Promise(r=>c.toBlob(r,"image/png"));}
+async function printPng(item,type,sz){return rotPng(await labelPng(item,type,sz),lblRot);}
+const paintRot=()=>{$$("#lRot [data-r]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r===lblRot));const w=$("#labels");if(w)w.dataset.rot=lblRot||"";};
+$("#lRot").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;lblRot=+b.dataset.r;try{localStorage.setItem("gear-lbl-rot",lblRot);}catch(err){}paintRot();toast(lblRot?"ไฟล์ที่พิมพ์จะหมุน "+(lblRot===90?"ตามเข็ม":"ทวนเข็ม")+" 90°":"พิมพ์ตามแนวที่เห็น");});
+paintRot();
 async function labelPng(item,type,sz){
   sz=sz||getSz();
   if(ST().lblStyle==="bold")return window.GearBoldLabel(item,type,sz,ST());
@@ -818,7 +825,7 @@ $("#labels").addEventListener("click",async e=>{
   const b=e.target.closest("[data-lid]");if(!b||b.classList.contains("busy"))return;
   const it=labItems().find(i=>i.id===b.dataset.lid);if(!it)return;
   b.classList.add("busy");
-  try{const z=getSz(),blob=await labelPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}
+  try{const z=getSz(),blob=await printPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}
   catch(err){toast(err.message||"สร้างรูปไม่สำเร็จ");}
   b.classList.remove("busy");
 });
@@ -828,7 +835,7 @@ $("#labEach").onclick=async()=>{
   try{
     const list=[];
     for(let k=0;k<items.length;k++){const it=items[k];btn.textContent="สร้างรูป "+(k+1)+"/"+items.length;
-      list.push([(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",await labelPng(it,lType,z)]);}
+      list.push([(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",await printPng(it,lType,z)]);}
     btn.textContent=txt;
     const r=await saveFiles(list);if(r==="ok")toast("บันทึก "+list.length+" รูป");
   }catch(err){toast("สร้างรูปไม่สำเร็จ");}
@@ -843,7 +850,7 @@ $("#labImg").onclick=async()=>{
     for(let k=0;k<items.length;k++){
       btn.textContent="กำลังสร้างรูป "+(k+1)+"/"+items.length;
       const it=items[k];let n=(lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name);while(used.has(n))n+="_";used.add(n);
-      zip.file(n+".png",await labelPng(it,lType,z));
+      zip.file(n+".png",await printPng(it,lType,z));
     }
     btn.textContent="กำลังรวมไฟล์…";
     const blob=await zip.generateAsync({type:"blob"});
@@ -865,7 +872,7 @@ $("#labDl").onclick=async()=>{
     newPage();
     for(let k=0;k<items.length;k++){
       btn.textContent="กำลังจัดหน้า "+(k+1)+"/"+items.length;
-      const blob=await labelPng(items[k],lType,z),bmp=await createImageBitmap(blob);
+      const blob=await printPng(items[k],lType,z),bmp=await createImageBitmap(blob);
       const LH=Math.round(bmp.height*LW/bmp.width);
       if(x>=cols){x=0;y+=rowH+G;rowH=0;}
       if(y+LH>PH-M){newPage();}
