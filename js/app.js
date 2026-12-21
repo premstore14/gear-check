@@ -181,8 +181,12 @@ const byCode=c=>{const n=norm(c);return byCode0(n)||(/-\d{2,3}$/.test(n)?byCode0
 const unitCode=(code,k)=>code+"-"+String(k).padStart(2,"0");
 const cats=()=>Array.from(new Set(S.items.map(i=>i.cat||"อื่น ๆ"))).sort((a,b)=>a.localeCompare(b,"th"));
 const catColor=c=>{let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))>>>0;return TAPE[h%TAPE.length];};
-const CAT_DICT=[[/กล้อง|camera|body/i,"CAM"],[/เลนส์|lens/i,"LEN"],[/แบต|battery|ถ่าน|power|ไฟเลี้ยง/i,"BAT"],[/ไฟ|light|led/i,"LGT"],[/เสียง|ไมค์|mic|audio|sound/i,"SND"],[/ขาตั้ง|tripod|stand|ขา/i,"STD"],[/กริป|grip|rig|ริก/i,"GRP"],[/จอ|monitor/i,"MON"],[/การ์ด|card|memory|ssd|hdd|storage/i,"MEM"],[/สาย|cable|hdmi|sdi/i,"CBL"],[/กิมบอล|gimbal|stab/i,"GIM"],[/ฟิลเตอร์|filter|nd/i,"FLT"],[/โดรน|drone/i,"DRN"],[/wireless|ไร้สาย|ส่งภาพ/i,"WLS"],[/โฟลว์|focus|follow/i,"FCS"],[/กระเป๋า|case|bag/i,"BAG"],[/อื่น|other|misc/i,"GEN"]];
-function catPrefix(cat){const m=(ST().catPrefix||{})[cat];if(m)return m;const c=String(cat||"");for(const [re,p] of CAT_DICT)if(re.test(c))return p;
+const CAT_DICT=[[/ขาตั้งไฟ|ขาไฟ|light ?stand|c-?stand|ซีสแตนด์/i,"LST"],[/รีเฟล็?ก?เตอร์|รีเฟล|reflector|แผ่นสะท้อน/i,"RFL"],[/ซอฟต์?บ็?อกซ์|softbox|โคม|dome/i,"SBX"],[/ผ้า|diffus|scrim|flag|ธง|frame/i,"DIF"],[/กระสอบทราย|sandbag|ถุงทราย/i,"SBG"],[/ปลั๊ก|สายไฟ|power ?cable|extension/i,"PWR"],[/ขาตั้งกล้อง|tripod/i,"TRI"],[/ขาตั้งไมค์|บูม|boom/i,"BOM"],[/กล้อง|camera|body/i,"CAM"],[/เลนส์|lens/i,"LEN"],[/แบต|battery|ถ่าน|power|ไฟเลี้ยง/i,"BAT"],[/ไฟ|light|led/i,"LGT"],[/เสียง|ไมค์|mic|audio|sound/i,"SND"],[/ขาตั้ง|tripod|stand|ขา/i,"STD"],[/กริป|grip|rig|ริก/i,"GRP"],[/จอ|monitor/i,"MON"],[/การ์ด|card|memory|ssd|hdd|storage/i,"MEM"],[/สาย|cable|hdmi|sdi/i,"CBL"],[/กิมบอล|gimbal|stab/i,"GIM"],[/ฟิลเตอร์|filter|nd/i,"FLT"],[/โดรน|drone/i,"DRN"],[/wireless|ไร้สาย|ส่งภาพ/i,"WLS"],[/โฟลว์|focus|follow/i,"FCS"],[/กระเป๋า|case|bag/i,"BAG"],[/อื่น|other|misc/i,"GEN"]];
+function catPrefix(cat){const mp=catMap();return mp[cat]||catPrefix0(cat);}
+function catMap(){const fixed=ST().catPrefix||{},out={},used=new Set();const all=cats();
+  all.forEach(c=>{if(fixed[c]){out[c]=fixed[c];used.add(fixed[c]);}});
+  all.forEach(c=>{if(out[c])return;let p=catPrefix0(c),k=0;const base=p;while(used.has(p)){k++;p=base.slice(0,2)+(k<10?k:String.fromCharCode(55+k));}out[c]=p;used.add(p);});return out;}
+function catPrefix0(cat){const m=(ST().catPrefix||{})[cat];if(m)return m;const c=String(cat||"");for(const [re,p] of CAT_DICT)if(re.test(c))return p;
   const en=c.toUpperCase().replace(/[^A-Z]/g,"");if(en.length>=3)return(en[0]+en.slice(1).replace(/[AEIOU]/g,"")+en.slice(1)).slice(0,3);return "GEN";}
 const studioPrefix=()=>norm(ST().codePrefix||"BNS").replace(/[^A-Z0-9]/g,"")||"BNS";
 const mkCode=(cat,n)=>studioPrefix()+"-"+catPrefix(cat)+"-"+String(n).padStart(3,"0");
