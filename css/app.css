@@ -867,3 +867,11 @@ nav.tabs .pill{display:none}
 .cs-site>div{background:var(--fill);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .cs-site span{font-size:12px;color:var(--label2);font-weight:600}.cs-site b{font-size:14px}.cs-site small{font-size:12px;color:var(--label2)}
 .leaflet-container{font:inherit}
+.cdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.cdc{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border-radius:10px;padding:6px 6px 6px 12px;font-size:14px}
+.cdc span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdc input{width:70px!important;min-height:34px!important;padding:4px 8px!important;text-align:center;font-family:var(--f-code)!important;font-weight:700;background:var(--fill)!important;border-radius:8px!important}
+.cdprev{background:var(--card);border-radius:12px;max-height:260px;overflow:auto;font-size:14px}
+.cdprev div{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:7px 12px;border-top:.5px solid var(--sep)}
+.cdprev div:first-child{border-top:0}.cdprev span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdprev .old{color:var(--label3);text-decoration:line-through}.cdprev .new{color:var(--blue);font-weight:700}.cdprev b{color:var(--label3)}

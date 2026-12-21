@@ -176,11 +176,32 @@ $("#signOut").onclick=async()=>{if(await confirmSheet("ออกจากระ�
 const job=()=>S.jobs.find(j=>j.id===S.activeJob)||S.jobs[0];
 const jobItems=j=>j.itemIds?S.items.filter(i=>j.itemIds.includes(i.id)):S.items.slice();
 // รหัสรายชิ้น เช่น EQ-001-02 สแกนแล้วนับเป็นอุปกรณ์ EQ-001
-const byCode=c=>{const n=norm(c);return S.items.find(i=>norm(i.code)===n)||(/-\d{2,3}$/.test(n)?S.items.find(i=>norm(i.code)===n.replace(/-\d{2,3}$/,"")):undefined);};
+const byCode0=n=>{const it=S.items.find(i=>norm(i.code)===n);if(it)return it;const al=((S.settings||{}).codeAlias||{})[n];return al?S.items.find(i=>i.id===al):undefined;};
+const byCode=c=>{const n=norm(c);return byCode0(n)||(/-\d{2,3}$/.test(n)?byCode0(n.replace(/-\d{2,3}$/,"")):undefined);};
 const unitCode=(code,k)=>code+"-"+String(k).padStart(2,"0");
 const cats=()=>Array.from(new Set(S.items.map(i=>i.cat||"อื่น ๆ"))).sort((a,b)=>a.localeCompare(b,"th"));
 const catColor=c=>{let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))>>>0;return TAPE[h%TAPE.length];};
-function nextCode(){let n=1;const u=new Set(S.items.map(i=>norm(i.code)));while(u.has("EQ-"+String(n).padStart(3,"0")))n++;return "EQ-"+String(n).padStart(3,"0");}
+const CAT_DICT=[[/กล้อง|camera|body/i,"CAM"],[/เลนส์|lens/i,"LEN"],[/แบต|battery|ถ่าน|power|ไฟเลี้ยง/i,"BAT"],[/ไฟ|light|led/i,"LGT"],[/เสียง|ไมค์|mic|audio|sound/i,"SND"],[/ขาตั้ง|tripod|stand|ขา/i,"STD"],[/กริป|grip|rig|ริก/i,"GRP"],[/จอ|monitor/i,"MON"],[/การ์ด|card|memory|ssd|hdd|storage/i,"MEM"],[/สาย|cable|hdmi|sdi/i,"CBL"],[/กิมบอล|gimbal|stab/i,"GIM"],[/ฟิลเตอร์|filter|nd/i,"FLT"],[/โดรน|drone/i,"DRN"],[/wireless|ไร้สาย|ส่งภาพ/i,"WLS"],[/โฟลว์|focus|follow/i,"FCS"],[/กระเป๋า|case|bag/i,"BAG"],[/อื่น|other|misc/i,"GEN"]];
+function catPrefix(cat){const m=(ST().catPrefix||{})[cat];if(m)return m;const c=String(cat||"");for(const [re,p] of CAT_DICT)if(re.test(c))return p;
+  const en=c.toUpperCase().replace(/[^A-Z]/g,"");if(en.length>=3)return(en[0]+en.slice(1).replace(/[AEIOU]/g,"")+en.slice(1)).slice(0,3);return "GEN";}
+const studioPrefix=()=>norm(ST().codePrefix||"BNS").replace(/[^A-Z0-9]/g,"")||"BNS";
+const mkCode=(cat,n)=>studioPrefix()+"-"+catPrefix(cat)+"-"+String(n).padStart(3,"0");
+function nextCode(cat){cat=cat||"อื่น ๆ";let n=1;const u=new Set(S.items.map(i=>norm(i.code)));while(u.has(mkCode(cat,n)))n++;return mkCode(cat,n);}
+function openCodes(){const t=ST();const cs=cats();const pre=Object.assign({},t.catPrefix||{});
+  const plan=()=>{const sp=(document.querySelector("#cdS")||{}).value;const save=Object.assign({},S.settings);S.settings=Object.assign({},S.settings||{},{codePrefix:sp||t.codePrefix||"BNS",catPrefix:pre});
+    const cnt={},out=[];[...S.items].sort((a,b)=>(a.cat||"").localeCompare(b.cat||"","th")||String(a.code).localeCompare(String(b.code),undefined,{numeric:true})).forEach(i=>{const c=i.cat||"อื่น ๆ";cnt[c]=(cnt[c]||0)+1;out.push([i,mkCode(c,cnt[c])]);});S.settings=save;return out;};
+  sheet({html:`<h3>รหัสอุปกรณ์</h3><p>รูปแบบ <b>สตูดิโอ-หมวด-ลำดับ</b> เช่น <code>BNS-CAM-001</code> ชิ้นย่อยต่อท้าย <code>-01</code></p>
+    <label class="f">ตัวย่อสตูดิโอ (2–4 ตัว)<input type="text" id="cdS" maxlength="4" value="${esc(t.codePrefix||"BNS")}" style="text-transform:uppercase"></label>
+    <h4>ตัวย่อแต่ละหมวด (3 ตัว)</h4><div class="cdgrid">${cs.map(c=>`<label class="cdc"><span><i class="swatch" style="background:${catColor(c)}"></i>${esc(c)}</span><input type="text" maxlength="3" data-cp="${esc(c)}" value="${esc(catPrefix(c))}"></label>`).join("")}</div>
+    <h4>ตัวอย่างหลังเปลี่ยน</h4><div class="cdprev" id="cdPrev"></div>
+    <p class="note">ป้ายเก่าที่ติดอยู่ยังสแกนเจอ ระบบจำรหัสเดิมไว้ ค่อย ๆ พิมพ์ป้ายใหม่เปลี่ยนทีหลังได้</p>
+    <div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn" data-v="1">เปลี่ยนรหัสทั้งหมด</button></div>`,
+  bind:(el,close)=>{const draw=()=>{const p=plan();el.querySelector("#cdPrev").innerHTML=p.slice(0,60).map(([i,c])=>`<div><span>${esc(i.name)}</span><code class="old">${esc(i.code)}</code><b>→</b><code class="new">${esc(c)}</code></div>`).join("")+(p.length>60?`<p class="note">และอีก ${p.length-60} รายการ</p>`:"");};
+    el.addEventListener("input",e=>{const x=e.target;if(x.dataset.cp!=null){x.value=x.value.toUpperCase().replace(/[^A-Z0-9]/g,"");if(x.value)pre[x.dataset.cp]=x.value;else delete pre[x.dataset.cp];}if(x.id==="cdS")x.value=x.value.toUpperCase().replace(/[^A-Z0-9]/g,"");draw();});draw();
+    el.querySelector('[data-v="0"]').onclick=close;
+    el.querySelector('[data-v="1"]').onclick=()=>{const p=plan(),nc=new Set(p.map(x=>x[1]));if(nc.size!==p.length){toast("รหัสซ้ำ ตรวจตัวย่อหมวดอีกครั้ง");return;}
+      const al=Object.assign({},(S.settings||{}).codeAlias||{});p.forEach(([i,c])=>{if(norm(i.code)!==c)al[norm(i.code)]=i.id;i.code=c;});nc.forEach(c=>delete al[c]);
+      setST({codePrefix:el.querySelector("#cdS").value||"BNS",catPrefix:pre,codeAlias:al});save();close();render();toast("เปลี่ยนรหัสแล้ว "+p.length+" รายการ");};}});}
 const tm=ts=>new Date(ts).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"});
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2000);}
 let actx;
@@ -473,7 +494,8 @@ $("#listBody").addEventListener("click",e=>{
 $("#pickBtn").onclick=()=>{picking=!picking;renderList();};
 $("#resetBtn").onclick=async()=>{if(await confirmSheet("ล้างการเช็ก"+(S.mode==="out"?"ออกกอง":"เก็บกลับ")+"?","ของงาน "+job().name+" ทั้งหมด","ล้างการเช็ก",true)){job()[S.mode]={};save();render();}};
 
-function addItem(name,cat,code,qty){code=norm(code)||nextCode();if(byCode(code)){toast("รหัส "+code+" ถูกใช้แล้ว");return false;}const it={id:uid(),name:name.trim(),cat:(cat||"").trim()||"อื่น ๆ",code};const q=Math.min(999,Math.max(1,parseInt(qty)||1));if(q>1)it.qty=q;S.items.push(it);return true;}
+document.addEventListener("input",e=>{if(e.target.id==="gCat"||e.target.id==="gName"){const g=$("#gCode");if(g)g.placeholder="รหัสอัตโนมัติ: "+nextCode($("#gCat").value.trim()||"อื่น ๆ");}});
+function addItem(name,cat,code,qty){code=norm(code)||nextCode(cat);if(byCode(code)){toast("รหัส "+code+" ถูกใช้แล้ว");return false;}const it={id:uid(),name:name.trim(),cat:(cat||"").trim()||"อื่น ๆ",code};const q=Math.min(999,Math.max(1,parseInt(qty)||1));if(q>1)it.qty=q;S.items.push(it);return true;}
 $("#gAdd").onclick=()=>{const n=$("#gName").value.trim();if(!n){$("#gName").focus();return;}
   if(addItem(n,$("#gCat").value,$("#gCode").value,$("#gQty").value)){save();toast("เพิ่ม "+n);$("#gName").value="";$("#gCode").value="";$("#gQty").value="";$("#gName").focus();renderGear();renderHeader();}};
 $("#bulkAdd").onclick=()=>{let a=0;$("#bulk").value.split(/\n/).forEach(l=>{const[n,c,q]=l.split(",").map(s=>(s||"").trim());if(!n)return;const k=Math.min(Math.max(parseInt(q)||1,1),50);for(let x=1;x<=k;x++)if(addItem(k>1?n+" #"+x:n,c,""))a++;});
@@ -891,7 +913,7 @@ function openSettings(sec){
   }});
 }
 document.addEventListener("click",e=>{const x=e.target.closest("[data-set],[data-go],[data-copy]");if(!x||x.closest(".sheet"))return;
-  if(x.dataset.set){openSettings(x.dataset.set);return;}
+  if(x.dataset.set){if(x.dataset.set==="codes")openCodes();else openSettings(x.dataset.set);return;}
   if(x.dataset.go){setTab(x.dataset.go);return;}
   if(x.dataset.copy){const u=location.origin+location.pathname.replace(/\/[^/]*$/,"/")+x.dataset.copy;
     const ok=()=>toast("คัดลอกลิงก์แล้ว ส่งให้ลูกค้าได้เลย");
