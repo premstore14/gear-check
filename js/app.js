@@ -25,7 +25,7 @@ function save(){
 }
 function rowsOf(st){
   const r={items:{},jobs:{},checks:{},loans:{},settings:null};
-  (st.items||[]).forEach(i=>r.items[i.id]=Object.assign({id:i.id,name:i.name,cat:i.cat||"อื่น ๆ",code:i.code},(+i.qty>1)?{qty:Math.min(999,Math.round(+i.qty))}:{}));
+  (st.items||[]).forEach(i=>r.items[i.id]=({id:i.id,name:i.name,cat:i.cat||"อื่น ๆ",code:i.code,qty:Math.min(999,Math.max(1,Math.round(+i.qty)||1)),repair:i.repair||{}}));
   (st.jobs||[]).forEach(j=>{r.jobs[j.id]={id:j.id,name:j.name,created:Math.round(j.created||0),item_ids:j.itemIds||null,day:j.day||null,day_end:j.dayEnd||null,call_time:j.callT||null,wrap_time:j.wrapT||null,meta:j.meta||{}};
     ["out","in"].forEach(k=>Object.keys(j[k]||{}).forEach(iid=>{r.checks[j.id+"|"+iid+"|"+k]={job_id:j.id,item_id:iid,kind:k,at:Math.round(j[k][iid])};}));});
   (st.loans||[]).forEach(l=>{r.loans[l.id]={id:l.id,status:l.status,from_day:l.from||null,to_day:l.to||null,items:l.items||[],data:l};});
@@ -69,7 +69,7 @@ async function pullAll(){
   const q=t=>sb.from(t).select("*");
   const [it,jb,ck,ln,st,rq]=await Promise.all([q("items"),q("jobs"),q("checks"),q("loans"),q("settings"),sb.from("requests").select("*").eq("status","pending").order("created_at")]);
   for(const r of [it,jb,ck,ln,st])if(r.error)throw r.error;
-  const items=it.data.map(r=>Object.assign({id:r.id,name:r.name,cat:r.cat,code:r.code},(+r.qty>1)?{qty:+r.qty}:{})).sort((a,b)=>String(a.code).localeCompare(String(b.code),"en",{numeric:true}));
+  const items=it.data.map(r=>Object.assign({id:r.id,name:r.name,cat:r.cat,code:r.code},(+r.qty>1)?{qty:+r.qty}:{},(r.repair&&Object.keys(r.repair).length)?{repair:r.repair}:{})).sort((a,b)=>String(a.code).localeCompare(String(b.code),"en",{numeric:true}));
   const jobs=jb.data.map(r=>({id:r.id,name:r.name,created:Number(r.created)||0,itemIds:r.item_ids||null,day:r.day||"",dayEnd:r.day_end||"",callT:r.call_time||"",wrapT:r.wrap_time||"",meta:r.meta&&Object.keys(r.meta).length?r.meta:undefined,out:{},in:{}})).sort((a,b)=>b.created-a.created);
   const jm={};jobs.forEach(j=>jm[j.id]=j);
   ck.data.forEach(c=>{const j=jm[c.job_id];if(j)j[c.kind][c.item_id]=Number(c.at);});
@@ -77,6 +77,7 @@ async function pullAll(){
   reqRows=rq.error?[]:rq.data;
   S.items=items;S.jobs=jobs;S.loans=loansL;S.settings=(st.data[0]&&st.data[0].data)||{};
   synced=rowsOf(S);synced.settings=st.data[0]?{id:1,data:st.data[0].data||{}}:null;
+  loadPrints();
   if(!S.jobs.length){const j={id:uid(),name:"งานแรก",created:Date.now(),itemIds:null,out:{},in:{}};S.jobs=[j];}
   if(!S.jobs.find(j=>j.id===S.activeJob))S.activeJob=S.jobs[0].id;
   try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
@@ -273,29 +274,61 @@ function result(cls,ico,title,sub,acts){
   r.innerHTML=`<span class="ico">${ico}</span><span class="t"><b>${title}</b><small>${sub}</small>${acts?`<span class="acts">${acts}</span>`:""}</span>`;
   void r.offsetWidth;r.classList.add("flash");
 }
+/* ---------- repair status: it.repair = {"<ชิ้นที่>":{n:อาการ,at}} (ของชิ้นเดียวใช้ "1") ---------- */
+const badOf=(it,k)=>((it&&it.repair)||{})[k||1]||null;
+const badN=it=>{const q=Math.max(1,+it.qty||1);return Object.keys(it.repair||{}).filter(k=>+k>=1&&+k<=q).length;};
+const okN=it=>Math.max(0,Math.max(1,+it.qty||1)-badN(it));
+const okQty=id=>{const i=S.items.find(x=>x.id===id);return i?okN(i):0;};
+// ชิ้นที่ต้องเช็กจริงในงานนี้: ตัดชิ้นที่ซ่อมอยู่ออก ยกเว้นออกกองไปแล้ว
+const liveU=(j,u)=>!badOf(u.it,u.k)||!!uDone(j,"out",u)||!!uDone(j,"in",u);
+const liveUnits=(j,items)=>unitsOf(items).filter(u=>liveU(j,u));
+const itDone=(j,m,i)=>{if(j[m][i.id])return true;const l=liveUnits(j,[i]);return l.length>0&&l.every(u=>uDone(j,m,u));};
+const liveItems=j=>jobItems(j).filter(i=>liveUnits(j,[i]).length);
+function setBad(id,k,note){const it=S.items.find(i=>i.id===id);if(!it)return;const r=Object.assign({},it.repair||{});if(note===null)delete r[k||1];else r[k||1]={n:String(note||"").trim().slice(0,200),at:(r[k||1]||{}).at||Date.now()};if(Object.keys(r).length)it.repair=r;else delete it.repair;save();}
+function repairSheet(id,focusK){
+  if(ROLE!=="admin"){toast("เฉพาะ admin ตั้งสถานะซ่อม");return;}
+  const it=S.items.find(i=>i.id===id);if(!it)return;const q=Math.max(1,+it.qty||1);
+  const row=k=>{const b=badOf(it,k);return `<div class="rp${b?" on":""}" data-k="${k}"><div class="rp-h"><span><code>${esc(unitCode(it.code,k))}</code>${b&&b.at?`<small>ซ่อมตั้งแต่ ${fD(dstr(new Date(b.at)))}</small>`:""}</span><div class="mode"><button type="button" data-s="0" aria-pressed="${!b}">ใช้ได้</button><button type="button" data-s="1" aria-pressed="${!!b}">ส่งซ่อม</button></div></div><input type="text" maxlength="200" placeholder="อาการ เช่น ขาหัก ไฟไม่ติด (ไม่บังคับ)" aria-label="อาการของ ${esc(unitCode(it.code,k))}" value="${esc(b?b.n:"")}"></div>`;};
+  sheet({html:`<h3>สถานะซ่อม</h3><p>${esc(it.name)} · ชิ้นที่ส่งซ่อมจะจองหรือยืมไม่ได้ และเตือนตอนสแกนออกกอง</p><div class="rps">${Array.from({length:q},(_,x)=>row(x+1)).join("")}</div><div class="acts"><button class="btn soft" data-v="0">ยกเลิก</button><button class="btn tape" data-v="1">บันทึก</button></div>`,
+  bind:(el,close)=>{
+    const set=(r,on)=>{r.classList.toggle("on",on);r.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.s==="1")===on)));};
+    el.querySelector(".rps").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(!b)return;const r=b.closest(".rp");set(r,b.dataset.s==="1");if(b.dataset.s==="1")r.querySelector("input").focus();});
+    if(focusK){const r=el.querySelector(`.rp[data-k="${focusK}"]`);if(r){set(r,true);setTimeout(()=>{r.scrollIntoView({block:"center"});r.querySelector("input").focus();},0);}}
+    el.querySelector('[data-v="0"]').onclick=()=>close();
+    el.querySelector('[data-v="1"]').onclick=()=>{el.querySelectorAll(".rp").forEach(r=>setBad(id,+r.dataset.k,r.classList.contains("on")?r.querySelector("input").value:null));close();render();const I=S.items.find(i=>i.id===id),n=I?badN(I):0;toast(n?"ส่งซ่อม "+n+" ชิ้น":"ใช้ได้ทุกชิ้น");};
+  }});
+}
 const unitsDone=(j,mode,it)=>{const q=Math.max(1,+it.qty||1);let n=0;for(let k=1;k<=q;k++)if(j[mode][it.id+"#"+k])n++;return n;};
-function handleCode(raw,quiet){
+function handleCode(raw,quiet,force){
   const code=norm(raw);if(!code)return false;
   const j=job(),it=byCode(code),mode=S.mode;
   if(!it){if(!quiet){beep(false);result("warn","?","ไม่พบรหัส "+esc(code),"ยังไม่มีอุปกรณ์ที่ใช้รหัสนี้",`<button class="btn sm" data-act="newcode" data-code="${esc(code)}">เพิ่มเป็นอุปกรณ์ใหม่</button>`);}return false;}
   if(j.itemIds&&!j.itemIds.includes(it.id)){if(!quiet){beep(false);result("warn","!",esc(it.name),"ไม่ได้อยู่ในรายการของงานนี้",`<button class="btn sm" data-act="addjob" data-id="${it.id}">เพิ่มเข้างานนี้แล้วเช็ก</button>`);}return false;}
   const q=Math.max(1,+it.qty||1);let uk=0,unitTxt="";
+  const badWarn=k=>{const b=mode==="out"&&badOf(it,k);if(!b)return false;if(!quiet){beep(false);const c=unitCode(it.code,k||1);
+    result("warn","!",esc(it.name)+" ส่งซ่อมอยู่",esc(c)+(b.n?" · "+esc(b.n):"")+" · ยังไม่ได้เช็กออก",`<button class="btn sm soft" data-act="forceout" data-code="${esc(k?c:it.code)}">เอาออกกองอยู่ดี</button>`+(ROLE==="admin"?`<button class="btn sm" data-act="fixed" data-id="${it.id}" data-k="${k||1}" data-code="${esc(k?c:it.code)}">ซ่อมเสร็จแล้ว</button>`:""));}return true;};
   if(q>1){const m=code.match(/-(\d{2,3})$/);if(m&&!byCode0(code))uk=parseInt(m[1],10);
     if(uk>q){if(!quiet){beep(false);result("warn","!",esc(it.name),"มีแค่ "+q+" ชิ้น แต่สแกนชิ้นที่ "+uk);}return false;}
-    if(!uk){for(let k=1;k<=q;k++)if(!j[mode][it.id+"#"+k]){uk=k;break;}}
+    if(!uk){for(let k=1;k<=q;k++)if(!uDone(j,mode,{it,k,key:it.id+"#"+k})&&(mode!=="out"||!badOf(it,k))){uk=k;break;}
+      if(!uk&&mode==="out")for(let k=1;k<=q;k++)if(!uDone(j,mode,{it,k,key:it.id+"#"+k})){uk=k;break;}}
+    if(uk&&!force&&!j[mode][it.id+"#"+uk]&&badWarn(uk))return false;
     if(!uk||j[mode][it.id+"#"+uk]){if(!quiet){beep(false);result("warn","2×",esc(it.name),uk?"ชิ้นที่ "+uk+" สแกนไปแล้วเมื่อ "+tm(j[mode][it.id+"#"+uk])+" · "+esc(unitCode(it.code,uk)):"สแกนครบ "+q+" ชิ้นแล้ว");}return false;}
     j[mode][it.id+"#"+uk]=Date.now();const n=unitsDone(j,mode,it);if(n>=q)j[mode][it.id]=Date.now();unitTxt=" · ชิ้นที่ "+uk+" ("+n+"/"+q+")";
   }else{
   if(j[mode][it.id]){if(!quiet){beep(false);result("warn","2×",esc(it.name),"สแกนไปแล้วเมื่อ "+tm(j[mode][it.id])+" · "+esc(it.code));}return false;}
+  if(!force&&badWarn(0))return false;
   j[mode][it.id]=Date.now();}
   save();
   recent.unshift({name:it.name,code:it.code,at:Date.now()});recent=recent.slice(0,6);
-  if(!quiet){beep(true);const left=jobItems(j).reduce((n,i)=>{const q=Math.max(1,+i.qty||1);return n+(j[mode][i.id]?0:q>1?q-unitsDone(j,mode,i):1);},0);
-    result("ok",CHECK,esc(it.name),esc(it.cat||"")+" · "+esc(uk?unitCode(it.code,uk):it.code)+esc(unitTxt)+" — "+(left?"เหลืออีก "+left+" ชิ้น":"ครบทุกชิ้นแล้ว"));}
+  if(!quiet){beep(true);const left=liveUnits(j,jobItems(j)).filter(u=>!uDone(j,mode,u)).length;
+    result("ok",CHECK,esc(it.name),esc(it.cat||"")+" · "+esc(uk?unitCode(it.code,uk):it.code)+esc(unitTxt)+" — "+(left?"เหลืออีก "+left+" ชิ้น":"ครบทุกชิ้นแล้ว"),mode==="in"&&ROLE==="admin"?`<button class="btn sm soft" data-act="broken" data-id="${it.id}" data-k="${uk||1}">แจ้งเสีย</button>`:"");}
   renderHeader();renderRecent();return true;
 }
 $("#res").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.act==="newcode"){setTab("gear");$("#gCode").value=b.dataset.code;$("#gName").focus();}
+  if(b.dataset.act==="forceout")handleCode(b.dataset.code,false,true);
+  if(b.dataset.act==="fixed"){setBad(b.dataset.id,+b.dataset.k,null);handleCode(b.dataset.code);}
+  if(b.dataset.act==="broken")repairSheet(b.dataset.id,+b.dataset.k);
   if(b.dataset.act==="addjob"){const j=job();j.itemIds.push(b.dataset.id);save();handleCode(S.items.find(i=>i.id===b.dataset.id).code);}
 });
 $("#manualBtn").onclick=()=>{handleCode($("#manualCode").value);$("#manualCode").value="";};
@@ -386,7 +419,7 @@ async function stopLive(){if(live&&liveOn){try{await live.stop();}catch(e){}}liv
 const unitsOf=items=>items.flatMap(i=>{const q=Math.max(1,+i.qty||1);return q>1?Array.from({length:q},(_,x)=>({it:i,k:x+1,key:i.id+"#"+(x+1),code:unitCode(i.code,x+1)})):[{it:i,k:0,key:i.id,code:i.code}];});
 const uDone=(j,m,u)=>u.k?(j[m][u.key]||j[m][u.it.id]):j[m][u.key];
 function renderHeader(){
-  const j=job(),items=unitsOf(jobItems(j)),done=items.filter(u=>uDone(j,S.mode,u)).length,left=items.length-done;
+  const j=job(),items=liveUnits(j,jobItems(j)),done=items.filter(u=>uDone(j,S.mode,u)).length,left=items.length-done;
   $("#jobName").textContent=j.name;
   $$("#jobbar .mode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===S.mode));
   $("#cnt").innerHTML=done+"<span>/"+items.length+"</span>";
@@ -400,7 +433,7 @@ function renderHeader(){
 function renderDash(){
   const k=$("#kpis");if(!k)return;
   try{
-  const j=job(),items=jobItems(j),n=items.length,o=items.filter(i=>j.out[i.id]).length,b=items.filter(i=>j.in[i.id]).length;
+  const j=job(),items=liveItems(j),n=items.length,o=items.filter(i=>itDone(j,"out",i)).length,b=items.filter(i=>itDone(j,"in",i)).length;
   const L=loans(),act=L.filter(l=>l.status==="out"),over=act.filter(isOver),appr=L.filter(l=>l.status==="approved");
   const lent=new Set(act.flatMap(l=>l.items||[])).size,pc=x=>n?(x/n*100)+"%":"0";
   const IC={out:'<path d="M5 12h14M13 6l6 6-6 6"/>',in:'<path d="M19 12H5M11 6l-6 6 6 6"/>',lend:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',late:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
@@ -411,7 +444,7 @@ function renderDash(){
    `<button type="button" class="kpi in${S.mode==="in"?" on":""}" data-k="in"><span class="kh">${ico("in")}เก็บกลับ${n&&b===n?"<em>ครบ</em>":""}</span><b>${b}<span>/${n}</span></b><span class="kbar"><i style="width:${pc(b)}"></i></span><small>${left(b)}</small></button>`+
    `<button type="button" class="kpi lend" data-k="cal"><span class="kh">${ico("lend")}ยืมอยู่</span><b>${act.length}<span> รายการ</span></b><small>${lent} ชิ้นอยู่ข้างนอก${appr.length?" · รอรับ "+appr.length:""}</small></button>`+
    `<button type="button" class="kpi late${over.length?" hot":""}" data-k="cal"><span class="kh">${ico("late")}เลยกำหนด${over.length?"<em>ต้องตาม</em>":""}</span><b>${over.length}<span> รายการ</span></b><small>${over.length?"คืนช้าสุด "+durTxt(Date.now()-Math.min(...over.map(lTo))):"ไม่มีของค้างคืน"}</small></button>`;
-  const g={};items.forEach(i=>{const c=i.cat||"อื่น ๆ";(g[c]||=[0,0])[1]++;if(j[S.mode][i.id])g[c][0]++;});
+  const g={};items.forEach(i=>{const c=i.cat||"อื่น ๆ";(g[c]||=[0,0])[1]++;if(itDone(j,S.mode,i))g[c][0]++;});
   const cs=Object.keys(g).sort((a,b)=>a.localeCompare(b,"th"));
   $("#cats").innerHTML=`<h4>ตามหมวด<span>${S.mode==="out"?"ออกกอง":"เก็บกลับ"}</span></h4>`+(cs.length?cs.map(c=>{const[d,t]=g[c];return `<div class="crow${d===t?" full":""}"><span>${esc(c)}</span><span class="kbar" style="--kc:${d===t?"var(--green)":S.mode==="out"?"var(--blue)":"var(--green)"}"><i style="width:${d/t*100}%"></i></span><em>${d}/${t}</em></div>`;}).join(""):`<div class="none">ยังไม่มีอุปกรณ์</div>`);
   const due=L.filter(l=>(l.status==="out"||l.status==="approved")&&l.to).sort((a,b)=>lTo(a)-lTo(b)).slice(0,5);
@@ -439,14 +472,14 @@ function renderList(){
   if(!S.items.length){body.innerHTML=`<div class="empty"><p>ยังไม่มีอุปกรณ์ในระบบ</p><button class="btn tape" data-go="gear">เพิ่มอุปกรณ์</button><button class="btn soft sm" id="sample">ลองใช้ด้วยชุดตัวอย่างกองถ่าย</button></div>`;return;}
   let items=picking?S.items:jobItems(j);
   let units=picking?null:unitsOf(items);
-  if(!picking){if(filter==="todo")units=units.filter(u=>!uDone(j,S.mode,u));if(filter==="done")units=units.filter(u=>uDone(j,S.mode,u));items=units;}
+  if(!picking){if(filter==="todo")units=units.filter(u=>!uDone(j,S.mode,u)&&liveU(j,u));if(filter==="done")units=units.filter(u=>uDone(j,S.mode,u));items=units;}
   if(!items.length){body.innerHTML=`<div class="empty"><p>${filter==="todo"?"เช็กครบทุกชิ้นแล้ว":"ยังไม่มีชิ้นที่เช็ก"}</p></div>`;return;}
   const g={};items.forEach(x=>{const i=x.it||x;(g[i.cat||"อื่น ๆ"]||=[]).push(x);});
   body.innerHTML=Object.keys(g).sort((a,b)=>a.localeCompare(b,"th")).map(c=>`<div class="sec"><h3><span><i class="swatch" style="background:${catColor(c)}"></i>${esc(c)}</span><span>${g[c].length}</span></h3><div class="items">${g[c].map(i=>{
     if(picking){const on=!j.itemIds||j.itemIds.includes(i.id);return `<button class="item ${on?"done":""}" data-pick="${i.id}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}</code></span></button>`;}
     const u=i,it=u.it,d=uDone(j,S.mode,u),dOut=uDone(j,"out",u);
-    const pill=(u.k?`<span class="pill blue">ชิ้น ${u.k}/${Math.max(1,+it.qty||1)}</span>`:"")+(S.mode==="in"&&!d?(dOut?`<span class="pill miss">ยังไม่กลับ</span>`:`<span class="pill">ไม่ได้ออกกอง</span>`):"");
-    return `<button class="item ${d?"done":""}" data-tog="${esc(u.key)}" aria-pressed="${!!d}"><span class="box">${CHECK}</span><span class="t"><b>${esc(it.name)}</b><code>${esc(u.code)}${d?" · "+tm(d):""}</code></span>${pill}</button>`;
+    const pill=(u.k?`<span class="pill blue">ชิ้น ${u.k}/${Math.max(1,+it.qty||1)}</span>`:"")+(badOf(it,u.k)?`<span class="pill miss">ส่งซ่อม</span>`:"")+(S.mode==="in"&&!d&&liveU(j,u)?(dOut?`<span class="pill miss">ยังไม่กลับ</span>`:`<span class="pill">ไม่ได้ออกกอง</span>`):"");
+    return `<button class="item ${d?"done":""}${liveU(j,u)?"":" broke"}" data-tog="${esc(u.key)}" aria-pressed="${!!d}"><span class="box">${CHECK}</span><span class="t"><b>${esc(it.name)}</b><code>${esc(u.code)}${d?" · "+tm(d):""}</code></span>${pill}</button>`;
   }).join("")}</div></div>`).join("");
 }
 function renderGear(){renderKits();
@@ -454,7 +487,8 @@ function renderGear(){renderKits();
   $("#gCount").textContent=S.items.length||"";
   const q=$("#gSearch").value.trim().toLowerCase();
   const items=S.items.filter(i=>!q||i.name.toLowerCase().includes(q)||i.code.toLowerCase().includes(q));
-  $("#gearBody").innerHTML=items.length?`<div class="items">${items.map(i=>`<div class="grow"><div class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}</code>${(+i.qty>1)?` <span class="pill" style="color:var(--blue)">มี ${+i.qty} ชิ้น</span>`:""} <span class="pill"><i class="swatch" style="background:${catColor(i.cat||"อื่น ๆ")}"></i>${esc(i.cat||"อื่น ๆ")}</span></div>
+  $("#gearBody").innerHTML=items.length?`<div class="items">${items.map(i=>`<div class="grow"><div class="t"><b>${esc(i.name)}</b><code>${esc(i.code)}</code>${(+i.qty>1)?` <span class="pill" style="color:var(--blue)">มี ${+i.qty} ชิ้น</span>`:""}${badN(i)?` <span class="pill miss">ส่งซ่อม${(+i.qty>1)?" "+badN(i):""}</span>`:""} <span class="pill"><i class="swatch" style="background:${catColor(i.cat||"อื่น ๆ")}"></i>${esc(i.cat||"อื่น ๆ")}</span></div>
+    <button class="iconbtn admin-only${badN(i)?" bad":""}" data-fix="${i.id}" aria-label="สถานะซ่อม ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M20.500 7.200a5 5 0 0 1-6.700 6.100L7.200 19.900a2.200 2.200 0 0 1-3.100-3.100l6.600-6.600a5 5 0 0 1 6.100-6.700l-3 3 .6 2.900 2.900.6z"/></svg></button>
     <button class="iconbtn admin-only" data-edit="${i.id}" aria-label="แก้ ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>
     <button class="iconbtn admin-only" data-del="${i.id}" aria-label="ลบ ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join("")}</div>`
     :`<div class="empty"><p>${q?"ไม่พบอุปกรณ์ที่ค้นหา":"ยังไม่มีอุปกรณ์ เพิ่มชิ้นแรกด้านบน"}</p></div>`;
@@ -474,7 +508,18 @@ function labelHtml(i){
   const mark=lType==="qr"?`<img alt="QR ${esc(i.code)}" src="${qrData(i.code)}">`:barSvg(i.code);
   return `<div class="lab"><div class="hd"><span>${esc(c)}</span><i style="background:${catColor(c)}"></i></div><div class="bd">${mark}<b>${esc(i.name)}</b><small>${esc(i.code)}</small></div></div>`;
 }
-function labItems(){const c=$("#lCat").value,out=[];S.items.filter(i=>!c||(i.cat||"อื่น ๆ")===c).forEach(i=>{const q=Math.max(1,+i.qty||1);if(q>1)for(let k=1;k<=q;k++)out.push(Object.assign({},i,{id:i.id+"#"+k,baseId:i.id,baseCode:i.code,code:unitCode(i.code,k),unit:k,of:q}));else out.push(Object.assign({},i,{baseId:i.id,baseCode:i.code,code:unitCode(i.code,1),unit:1,of:1}));});return out;}
+function labAll(){const c=$("#lCat").value,out=[];S.items.filter(i=>!c||(i.cat||"อื่น ๆ")===c).forEach(i=>{const q=Math.max(1,+i.qty||1);if(q>1)for(let k=1;k<=q;k++)out.push(Object.assign({},i,{id:i.id+"#"+k,baseId:i.id,baseCode:i.code,code:unitCode(i.code,k),unit:k,of:q}));else out.push(Object.assign({},i,{baseId:i.id,baseCode:i.code,code:unitCode(i.code,1),unit:1,of:1}));});return out;}
+/* ป้ายที่พิมพ์แล้ว: รหัส -> ชื่อตอนพิมพ์ (แก้ชื่อหรือรหัส = ต้องพิมพ์ใหม่) */
+let PRN={},prnView="new",prnMiss=false;try{PRN=JSON.parse(localStorage.getItem("gc_prints")||"{}")||{};}catch(e){}
+const prnSave=()=>{try{localStorage.setItem("gc_prints",JSON.stringify(PRN));}catch(e){}};
+const isPrn=i=>PRN[i.code]!=null&&PRN[i.code]===i.name;
+function labItems(){const a=labAll();return prnView==="new"?a.filter(i=>!isPrn(i)):a;}
+async function loadPrints(){if(!sb||ROLE==="none")return;try{const{data,error}=await sb.from("label_prints").select("code,name");if(error)throw error;prnMiss=false;const m={};(data||[]).forEach(r=>m[r.code]=r.name);if(same(m,PRN))return;PRN=m;prnSave();if(tab==="labels")renderLabels();}catch(e){prnMiss=true;}}
+async function markPrn(list,on){
+  if(!list.length)return;list.forEach(i=>{if(on)PRN[i.code]=i.name;else delete PRN[i.code];});prnSave();renderLabels();
+  if(!sb||prnMiss)return;
+  try{const{error}=on?await sb.from("label_prints").upsert(list.map(i=>({code:i.code,name:i.name,at:Date.now()}))):await sb.from("label_prints").delete().in("code",list.map(i=>i.code));if(error)throw error;}catch(e){toast("จำไว้ในเครื่องนี้แล้ว แต่ยังไม่ได้ซิงก์");}
+}
 function renderLabels(){
   const sel=$("#lCat"),cur=sel.value;
   sel.innerHTML=`<option value="">ทุกหมวด</option>`+cats().map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
@@ -484,18 +529,21 @@ function renderLabels(){
   $("#formalOpts").hidden=!["formal","unique","bold"].includes(st.lblStyle);$("#oCat").checked=st.showCat;$("#oFoot").checked=st.showFoot;
   sizeUi();const z=getSz();const asImg=z.niim||["formal","unique","bold"].includes(st.lblStyle);
   const fz=formalSize(z),ar=asImg?(z.niim?z.wMM/z.hMM:fz.wMM/fz.hMM):1;
-  const items=labItems(),w=$("#labels");
+  const all=labAll(),items=labItems(),w=$("#labels"),nNew=all.filter(i=>!isPrn(i)).length;
+  $("#prnSeg").innerHTML=`<button type="button" data-pv="new" aria-pressed="${prnView==="new"}">ยังไม่พิมพ์ ${nNew}</button><button type="button" data-pv="all" aria-pressed="${prnView==="all"}">ทั้งหมด ${all.length}</button>`;
+  $("#prnAll").hidden=!nNew;$("#prnAll").textContent="ทำเครื่องหมายว่าพิมพ์แล้วทั้ง "+nNew+" ป้าย";
   w.className="labs"+(asImg?" nm"+(ar>2.2?" strip":""):(lType==="bar"?" bc":""));
   ["labDl","labImg","labEach"].forEach(id=>$("#"+id).disabled=!items.length);
-  if(!items.length){w.innerHTML=`<div class="empty" style="grid-column:1/-1"><p>ยังไม่มีอุปกรณ์ให้ทำป้าย</p></div>`;return;}
+  if(!items.length){prevTok++;w.innerHTML=`<div class="empty" style="grid-column:1/-1"><p>${all.length?"พิมพ์ครบทุกป้ายแล้ว ของที่เพิ่มใหม่จะขึ้นตรงนี้":"ยังไม่มีอุปกรณ์ให้ทำป้าย"}</p>${all.length?`<button class="btn soft sm" data-pv="all">ดูทั้งหมด</button>`:""}</div>`;return;}
+  const cell=(i,h)=>`<div class="labcell${isPrn(i)?" prn":""}">${h}<button type="button" class="prnb" data-prn="${i.id}" aria-pressed="${isPrn(i)}">${isPrn(i)?"✓ พิมพ์แล้ว":"ยังไม่พิมพ์"}</button></div>`;
   if(lType==="qr"?!window.QRCode:!window.JsBarcode){w.innerHTML=`<div class="empty" style="grid-column:1/-1"><p>โหลดตัวสร้างป้ายไม่สำเร็จ ลองเปิดหน้านี้ใหม่</p></div>`;return;}
   if(asImg){
     const tok=++prevTok;
-    w.innerHTML=items.map(i=>`<button class="labbtn" data-lid="${i.id}" aria-label="บันทึกรูปป้าย ${esc(i.name)}"><img class="nimg" alt="ป้าย ${esc(i.code)}" style="aspect-ratio:${ar}"></button>`).join("");
+    w.innerHTML=items.map(i=>cell(i,`<button class="labbtn" data-lid="${i.id}" aria-label="บันทึกรูปป้าย ${esc(i.name)}"><img class="nimg" alt="ป้าย ${esc(i.code)}" style="aspect-ratio:${ar}"></button>`)).join("");
     (async()=>{for(const i of items){if(tok!==prevTok)return;try{const b=await labelPng(i,lType,z);if(tok!==prevTok)return;const im=w.querySelector(`[data-lid="${i.id}"] img`);if(im){im.onload=()=>URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(b);}}catch(e){if(tok!==prevTok)return;const button=w.querySelector(`[data-lid="${i.id}"]`);if(button){button.textContent=i.name+": "+(e.message||"สร้างป้ายไม่สำเร็จ");button.classList.add("label-error");}}}})();
     return;
   }
-  w.innerHTML=items.map(i=>`<button class="labbtn" data-lid="${i.id}" aria-label="บันทึกรูปป้าย ${esc(i.name)}">${labelHtml(i)}</button>`).join("");
+  w.innerHTML=items.map(i=>cell(i,`<button class="labbtn" data-lid="${i.id}" aria-label="บันทึกรูปป้าย ${esc(i.name)}">${labelHtml(i)}</button>`)).join("");
 }
 let prevTok=0;
 $$("#lType button").forEach(b=>b.onclick=()=>{lType=b.dataset.lt;renderLabels();});
@@ -510,12 +558,13 @@ function setTab(t){
   if(t!=="scan"&&liveOn)stopLive();
   if(t!=="list")picking=false;
   render();window.scrollTo(0,0);
+  if(t==="labels"&&ready)loadPrints();
   if(t==="crew"&&ready)loadCrew();
 }
 
 /* ---------- jobs sheet ---------- */
 $("#jobBtn").onclick=()=>{
-  const list=S.jobs.map(j=>{const it=jobItems(j);return `<button data-j="${j.id}" aria-current="${j.id===S.activeJob}"><span>${esc(j.name)}${j.day?`<small style="display:block">${tSpan(jFrom(j),jTo(j))}</small>`:""}</span><small>ออก ${it.filter(i=>j.out[i.id]).length} · กลับ ${it.filter(i=>j.in[i.id]).length}/${it.length}</small></button>`;}).join("");
+  const list=S.jobs.map(j=>{const it=liveItems(j);return `<button data-j="${j.id}" aria-current="${j.id===S.activeJob}"><span>${esc(j.name)}${j.day?`<small style="display:block">${tSpan(jFrom(j),jTo(j))}</small>`:""}</span><small>ออก ${it.filter(i=>itDone(j,"out",i)).length} · กลับ ${it.filter(i=>itDone(j,"in",i)).length}/${it.length}</small></button>`;}).join("");
   sheet({html:`<h3>งานทั้งหมด</h3><div class="joblist">${list}</div>
     <div class="gh">งานใหม่</div>
     <input type="text" id="newJob" placeholder="ชื่องาน เช่น MV วันที่ 21" aria-label="ชื่องานใหม่">
@@ -538,16 +587,22 @@ $("#jobBtn").onclick=()=>{
 $$("nav.tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $$("#jobbar .mode button").forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();render();});
 $$(".chips button").forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderList();});
-$("#listBody").addEventListener("click",e=>{
+$("#listBody").addEventListener("click",async e=>{
   if(e.target.id==="sample"){loadSample();return;}
   const go=e.target.closest("[data-go]");if(go){setTab(go.dataset.go);return;}
   const j=job(),tg=e.target.closest("[data-tog]");
-  if(tg){const key=tg.dataset.tog,M=j[S.mode];const [id,ks]=key.split("#");const IT=S.items.find(x=>x.id===id),q=Math.max(1,+(IT&&IT.qty)||1);
+  if(tg){const key=tg.dataset.tog,[id,ks]=key.split("#");let IT=S.items.find(x=>x.id===id);const bd=badOf(IT,+ks||0);
+    if(S.mode==="out"&&bd&&!uDone(j,"out",{it:IT,k:+ks||0,key})&&!await confirmSheet(IT.name+" ส่งซ่อมอยู่",(ks?unitCode(IT.code,+ks):IT.code)+(bd.n?" · "+bd.n:""),"เอาออกกองอยู่ดี",true))return;
+    IT=S.items.find(x=>x.id===id);const J0=S.jobs.find(x=>x.id===j.id);if(!IT||!J0)return;return togUnit(J0,key,id,ks,IT);}
+  listPick(e,j);
+});
+function togUnit(j,key,id,ks,IT){{const M=j[S.mode],q=Math.max(1,+IT.qty||1);
     if(ks){if(M[key]||M[id]){if(M[id]&&!M[key]){const t=M[id];for(let k=1;k<=q;k++)M[id+"#"+k]=M[id+"#"+k]||t;}delete M[key];delete M[id];}else{M[key]=Date.now();if(IT&&unitsDone(j,S.mode,IT)>=q)M[id]=Date.now();}}
-    else{if(M[id])delete M[id];else M[id]=Date.now();}save();renderHeader();renderList();return;}
+    else{if(M[id])delete M[id];else M[id]=Date.now();}save();renderHeader();renderList();return;}}
+function listPick(e,j){
   const pk=e.target.closest("[data-pick]");
   if(pk){const id=pk.dataset.pick;if(!j.itemIds)j.itemIds=S.items.map(i=>i.id);j.itemIds=j.itemIds.includes(id)?j.itemIds.filter(x=>x!==id):j.itemIds.concat(id);if(j.itemIds.length===S.items.length)j.itemIds=null;save();renderHeader();renderList();}
-});
+}
 $("#pickBtn").onclick=()=>{picking=!picking;renderList();};
 $("#resetBtn").onclick=async()=>{if(await confirmSheet("ล้างการเช็ก"+(S.mode==="out"?"ออกกอง":"เก็บกลับ")+"?","ของงาน "+job().name+" ทั้งหมด","ล้างการเช็ก",true)){job()[S.mode]={};save();render();}};
 
@@ -561,7 +616,8 @@ $("#bulkAdd").onclick=()=>{let a=0;$("#bulk").value.split(/\n/).forEach(l=>{cons
   if(a){save();$("#bulk").value="";toast("เพิ่ม "+a+" ชิ้น");renderGear();renderHeader();}};
 $("#gSearch").oninput=renderGear;
 $("#gearBody").addEventListener("click",async e=>{
-  const d=e.target.closest("[data-del]"),ed=e.target.closest("[data-edit]");
+  const d=e.target.closest("[data-del]"),ed=e.target.closest("[data-edit]"),fx=e.target.closest("[data-fix]");
+  if(fx){repairSheet(fx.dataset.fix);return;}
   if(d){const it=S.items.find(i=>i.id===d.dataset.del);
     if(!await confirmSheet("ลบ "+it.name+"?","ป้าย "+it.code+" จะสแกนไม่เจออีก","ลบอุปกรณ์",true))return;
     S.items=S.items.filter(i=>i.id!==it.id);S.jobs.forEach(j=>{if(j.itemIds)j.itemIds=j.itemIds.filter(x=>x!==it.id);delete j.out[it.id];delete j.in[it.id];});save();render();}
@@ -572,7 +628,7 @@ $("#gearBody").addEventListener("click",async e=>{
         en.addEventListener("input",fill);ec.addEventListener("input",()=>{ec.dataset.auto="";ec.classList.remove("auto");});
         el.querySelector('[data-v="0"]').onclick=()=>close();el.querySelector('[data-v="1"]').onclick=()=>{
         const k=norm(el.querySelector("#eK").value);if(!k)return;if(k!==norm(it.code)&&byCode(k)){toast("รหัส "+k+" ถูกใช้แล้ว");return;}
-        const IT=S.items.find(x=>x.id===it.id)||it;IT.name=el.querySelector("#eN").value.trim()||IT.name;IT.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";IT.code=k;const q=Math.min(999,Math.max(1,parseInt(el.querySelector("#eQ").value)||1));if(q>1)IT.qty=q;else delete IT.qty;save();render();close();return;it.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";it.code=k;save();render();close();};}});}
+        const IT=S.items.find(x=>x.id===it.id)||it;IT.name=el.querySelector("#eN").value.trim()||IT.name;IT.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";IT.code=k;const q=Math.min(999,Math.max(1,parseInt(el.querySelector("#eQ").value)||1));if(q>1)IT.qty=q;else delete IT.qty;if(IT.repair){Object.keys(IT.repair).forEach(k=>{if(+k>q)delete IT.repair[k];});if(!Object.keys(IT.repair).length)delete IT.repair;}save();render();close();return;it.cat=el.querySelector("#eC").value.trim()||"อื่น ๆ";it.code=k;save();render();close();};}});}
 });
 
 /* ---------- files ---------- */
@@ -837,11 +893,15 @@ async function labelPng(item,type,sz){
 }
 const sizeTag=z=>z.niim?"niimbot-"+z.wMM+"x"+z.hMM+"mm":(z.wMM/10)+"x"+(z.hMM?(z.hMM/10):"auto")+"cm";
 const fname=s=>String(s).replace(/[\\/:*?"<>|#%]+/g,"-").replace(/\s+/g,"_").slice(0,60);
+document.addEventListener("click",e=>{const v=e.target.closest("[data-pv]");if(v){prnView=v.dataset.pv;renderLabels();}});
+$("#prnAll").onclick=async()=>{const l=labAll().filter(i=>!isPrn(i));if(l.length&&await confirmSheet("ทำเครื่องหมายว่าพิมพ์แล้ว "+l.length+" ป้าย?","ป้ายจะย้ายไปอยู่ใน ทั้งหมด และพิมพ์ซ้ำได้เสมอ","พิมพ์แล้ว"))markPrn(l,true);};
+const savedPrn=(r,list)=>{if(r==="declined")return false;markPrn(list,true);return true;};
 $("#labels").addEventListener("click",async e=>{
+  const pb=e.target.closest("[data-prn]");if(pb){const i=labAll().find(x=>x.id===pb.dataset.prn);if(i)markPrn([i],!isPrn(i));return;}
   const b=e.target.closest("[data-lid]");if(!b||b.classList.contains("busy"))return;
   const it=labItems().find(i=>i.id===b.dataset.lid);if(!it)return;
   b.classList.add("busy");
-  try{const z=getSz();if(lblPair.on){const L=labItems(),ix=L.findIndex(x=>x.id===it.id),a0=ix>=0?L[ix-(ix%2)]:it,b0=ix>=0?L[ix-(ix%2)+1]:null;await saveFile(lname(a0)+(b0?"+"+fname(b0.code):"")+"_x2_"+sizeTag(z)+".png",await pairPng(a0,b0,z));}else{const blob=await printPng(it,lType,z);await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob);}}
+  try{const z=getSz();if(lblPair.on){const L=labItems(),ix=L.findIndex(x=>x.id===it.id),a0=ix>=0?L[ix-(ix%2)]:it,b0=ix>=0?L[ix-(ix%2)+1]:null;if(savedPrn(await saveFile(lname(a0)+(b0?"+"+fname(b0.code):"")+"_x2_"+sizeTag(z)+".png",await pairPng(a0,b0,z)),[a0,b0].filter(Boolean)))toast("บันทึก "+(b0?2:1)+" ป้ายแล้ว");}else{const blob=await printPng(it,lType,z);if(savedPrn(await saveFile((lType==="qr"?"QR":"BAR")+"_"+fname(it.code)+"_"+fname(it.name)+"_"+sizeTag(z)+".png",blob),[it]))toast("บันทึกป้ายแล้ว");}}
   catch(err){toast(err.message||"สร้างรูปไม่สำเร็จ");}
   b.classList.remove("busy");
 });
@@ -851,9 +911,9 @@ $("#labEach").onclick=async()=>{
   try{
     const list=await printJobs(items,z,(a,n)=>btn.textContent="สร้างรูป "+a+"/"+n);
     btn.textContent=txt;
-    const r=await saveFiles(list);if(r==="ok")toast("บันทึก "+list.length+" รูป");
+    const r=await saveFiles(list);if(savedPrn(r,items))toast("บันทึก "+list.length+" รูป");
   }catch(err){toast("สร้างรูปไม่สำเร็จ");}
-  btn.textContent=txt;btn.disabled=false;
+  btn.textContent=txt;btn.disabled=!labItems().length;
 };
 $("#labImg").onclick=async()=>{
   const items=labItems();if(!items.length)return;
@@ -866,9 +926,9 @@ $("#labImg").onclick=async()=>{
     btn.textContent="กำลังรวมไฟล์…";
     const blob=await zip.generateAsync({type:"blob"});
     const c=$("#lCat").value;
-    await saveFile((lType==="qr"?"qr":"barcode")+"-labels-"+sizeTag(z)+(c?"-"+fname(c):"")+".zip",blob);
+    savedPrn(await saveFile((lType==="qr"?"qr":"barcode")+"-labels-"+sizeTag(z)+(c?"-"+fname(c):"")+".zip",blob),items);
   }catch(err){toast("สร้างไฟล์ไม่สำเร็จ");}
-  btn.textContent=txt;btn.disabled=false;
+  btn.textContent=txt;btn.disabled=!labItems().length;
 };
 $("#labDl").onclick=async()=>{
   const items=labItems();if(!items.length)return;
@@ -893,14 +953,14 @@ $("#labDl").onclick=async()=>{
     }
     const toBlob=c=>new Promise(r=>c.toBlob(r,"image/png"));
     const tag=(lType==="qr"?"qr":"barcode")+"-A4-"+sizeTag(z);
-    if(pages.length===1){await saveFile(tag+".png",await toBlob(pages[0].c));}
+    if(pages.length===1){savedPrn(await saveFile(tag+".png",await toBlob(pages[0].c)),items);}
     else if(window.JSZip){
       btn.textContent="กำลังรวมไฟล์…";
       const zip=new JSZip();for(let k=0;k<pages.length;k++)zip.file(tag+"-page"+(k+1)+".png",await toBlob(pages[k].c));
-      await saveFile(tag+"-"+pages.length+"pages.zip",await zip.generateAsync({type:"blob"}));
+      savedPrn(await saveFile(tag+"-"+pages.length+"pages.zip",await zip.generateAsync({type:"blob"})),items);
     }else{await saveFile(tag+"-page1.png",await toBlob(pages[0].c));toast("บันทึกได้เฉพาะหน้าแรก");}
   }catch(err){toast("สร้างแผ่นป้ายไม่สำเร็จ");}
-  btn.textContent=txt;btn.disabled=false;
+  btn.textContent=txt;btn.disabled=!labItems().length;
 };
 
 function loadSample(){
@@ -1124,7 +1184,7 @@ async function formalPng(item,type,sz){
 /* ---------- formal check-out / check-in document ---------- */
 const thDate=ts=>new Date(ts).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"});
 function docRows(j,t){
-  const items=jobItems(j),rows=[];let n=0;
+  const items=liveItems(j),rows=[];let n=0;
   if(t.colCat){const g={};items.forEach(i=>(g[i.cat||"อื่น ๆ"]||=[]).push(i));
     Object.keys(g).sort((a,b)=>a.localeCompare(b,"th")).forEach(c=>{rows.push({cat:c,count:g[c].length});g[c].forEach(i=>rows.push({i,n:++n}));});}
   else items.forEach(i=>rows.push({i,n:++n}));
@@ -1132,7 +1192,7 @@ function docRows(j,t){
 }
 function buildDocPages(meta){
   const t=ST(),j=job(),{rows,items}=docRows(j,t);
-  const out=items.filter(i=>j.out[i.id]).length,inn=items.filter(i=>j.in[i.id]).length,miss=items.filter(i=>j.out[i.id]&&!j.in[i.id]).length;
+  const out=items.filter(i=>itDone(j,"out",i)).length,inn=items.filter(i=>itDone(j,"in",i)).length,miss=items.filter(i=>itDone(j,"out",i)&&!itDone(j,"in",i)).length;
   const RH=27,CH=21,PAGE=1123,TOP=50,BOTTOM=48,HEAD1=250,HEAD2=78,THEAD=42,SIG=250;
   const pages=[];let cur=[],used=0,cap=PAGE-TOP-BOTTOM-HEAD1-THEAD;
   rows.forEach((r,k)=>{const h=r.cat?CH:RH;const needNext=r.cat?RH:0;
@@ -1265,7 +1325,7 @@ const nowHM=()=>fT(Date.now());
 function logE(l,k,extra){(l.log||(l.log=[])).push(Object.assign({k,at:Date.now(),by:(ME_NAME||ME_EMAIL||"")},extra||{}));}
 function conflicts(itemId,a,b,skipLoan,skipCrew){
   if(typeof a==="string")a=tsOf(a,"00:00");if(typeof b==="string")b=tsOf(b,"23:59");
-  const out=[];if(!isFinite(a)||!isFinite(b))return out;
+  const out=[],I0=S.items.find(i=>i.id===itemId);if(I0&&!okN(I0))out.push("ส่งซ่อมอยู่");if(!isFinite(a)||!isFinite(b))return out;
   loans().forEach(l=>{if(l.id!==skipLoan&&ACTIVE.includes(l.status)&&(l.items||[]).includes(itemId)){const x=lFrom(l),y=isOver(l)?Math.max(lTo(l),Date.now()):lTo(l);if(a<y&&x<b)out.push(tSpan(x,y)+" · ยืม: "+l.name);}});
   S.jobs.forEach(j=>{if(j.day&&jobGear(j).includes(itemId)){const x=jFrom(j),y=jTo(j);if(a<y&&x<b)out.push(tSpan(x,y)+" · งาน "+j.name);}});
   if(typeof CR!=="undefined"&&CR.jobs)crewGearConflicts(itemId,a,b,skipCrew).forEach(x=>out.push(x));
@@ -1507,7 +1567,7 @@ function reqDetail(id){
   sheet({html:`<h3>คำขอยืมจาก ${esc(d.name)}</h3>
     <div class="kv"><div><span>เบอร์</span><b>${esc(d.phone||"–")}</b></div>${contactKv(d.contact)}<div><span>สังกัด</span><b>${esc(d.org||"–")}</b></div><div><span>รับของ</span><b>${fDT(ra)}</b></div><div><span>คืนของ</span><b>${fDT(rb)}</b></div>${d.note?`<div><span>หมายเหตุ</span><b>${esc(d.note)}</b></div>`:""}</div>
     <div class="gh">อุปกรณ์ ${items.length} รายการ${busy.length?` · <span style="color:var(--orange)">ไม่ว่าง ${busy.length} รายการ</span>`:""}</div>
-    <div class="ilist">${items.map(i=>{const c=conflicts(i,ra,rb);return `<div><span>${esc(itemName(i))}${xq(qm,i)}${qtyOf(i)>1?` <small style="color:var(--label2)">(มี ${qtyOf(i)})</small>`:""}</span>${c.length?`<small style="color:var(--orange)">${esc(c[0])}</small>`:""}</div>`;}).join("")}</div>
+    <div class="ilist">${items.map(i=>{const c=conflicts(i,ra,rb);return `<div><span>${esc(itemName(i))}${xq(qm,i)}${qtyOf(i)>1?` <small style="color:var(--label2)">(${okQty(i)<qtyOf(i)?"ใช้ได้ "+okQty(i)+" จาก "+qtyOf(i):"มี "+qtyOf(i)})</small>`:""}</span>${c.length?`<small style="color:var(--orange)">${esc(c[0])}</small>`:""}</div>`;}).join("")}</div>
     <div class="gh">เหตุผล / ข้อความถึงผู้ยืม</div>
     <div class="qreply">${["พร้อมให้ยืม มารับตามเวลาได้เลย","ของไม่ว่างช่วงนี้","ติดงานถ่ายของทีม","ขอเอกสาร/มัดจำก่อนรับของ"].map(q=>`<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
     <textarea id="rqReply" placeholder="ผู้ยืมจะเห็นข้อความนี้ในหน้าขอยืม" style="min-height:70px"></textarea>
@@ -1842,17 +1902,17 @@ function gearPicker(box,sel,opt){
     const kits=opt.kits!==false?(CR.kits||[]):[];
     const chosen=[...sel.keys()].filter(id=>S.items.some(i=>i.id===id));
     const list=S.items.filter(i=>!(opt.hide&&opt.hide.has(i.id))).filter(i=>!q||i.name.toLowerCase().includes(q)||String(i.code).toLowerCase().includes(q)).slice(0,q?60:40);
-    const row=(i,on)=>{const n=sel.get(i.id)||1,Q=qtyOf(i.id),c=sp?conflicts(i.id,sp[0],sp[1],null,opt.skip):[];
-      return `<div class="gp-r${on?" on":""}" data-gi="${i.id}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><small>${esc(i.code)}${Q>1?" · มี "+Q:""}${c.length?` · <em>ติด: ${esc(c[0])}</em>`:""}</small></span>${on&&Q>1?`<span class="gp-q"><button type="button" data-gd="${i.id}">−</button><b>${n}</b><button type="button" data-gu="${i.id}">+</button></span>`:""}</div>`;};
+    const row=(i,on)=>{const n=sel.get(i.id)||1,Q=qtyOf(i.id),bn=badN(i),c=sp?conflicts(i.id,sp[0],sp[1],null,opt.skip):bn&&!okN(i)?["ส่งซ่อมอยู่"]:[];
+      return `<div class="gp-r${on?" on":""}" data-gi="${i.id}"><span class="box">${CHECK}</span><span class="t"><b>${esc(i.name)}</b><small>${esc(i.code)}${Q>1?" · มี "+Q+(bn&&okN(i)?" ซ่อม "+bn:""):""}${c.length?` · <em>ติด: ${esc(c[0])}</em>`:""}</small></span>${on&&Q>1?`<span class="gp-q"><button type="button" data-gd="${i.id}">−</button><b>${n}</b><button type="button" data-gu="${i.id}">+</button></span>`:""}</div>`;};
     box.innerHTML=(kits.length?`<div class="gp-kits">${kits.map(k=>`<button type="button" data-gk="${k.id}">+ ${esc(k.name)}</button>`).join("")}</div>`:"")+
       (chosen.length?`<div class="gp-sel">${chosen.map(id=>row(S.items.find(i=>i.id===id),true)).join("")}</div>`:`<p class="note" style="margin:4px 0 8px">ยังไม่ได้เลือกอุปกรณ์</p>`)+
       `<div class="search gp-s"><input type="text" placeholder="ค้นหาเพื่อเพิ่มอุปกรณ์" value="${esc(q)}" data-gq></div><div class="gp-list">${list.filter(i=>!sel.has(i.id)).map(i=>row(i,false)).join("")}</div>`;
     const inp=box.querySelector("[data-gq]");if(opt._focus){inp.focus();inp.setSelectionRange(q.length,q.length);opt._focus=false;}
   };
   box.addEventListener("click",e=>{
-    const k=e.target.closest("[data-gk]");if(k){const kit=(CR.kits||[]).find(x=>x.id===k.dataset.gk);Object.entries((kit||{}).items||{}).forEach(([id,n])=>{if(S.items.some(i=>i.id===id))sel.set(id,Math.min(qtyOf(id),Math.max(sel.get(id)||0,+n||1)));});toast("เพิ่ม "+kit.name);draw();return;}
+    const k=e.target.closest("[data-gk]");if(k){const kit=(CR.kits||[]).find(x=>x.id===k.dataset.gk);Object.entries((kit||{}).items||{}).forEach(([id,n])=>{if(S.items.some(i=>i.id===id))sel.set(id,Math.min(Math.max(1,okQty(id)),Math.max(sel.get(id)||0,+n||1)));});toast("เพิ่ม "+kit.name);draw();return;}
     const u=e.target.closest("[data-gu]"),d=e.target.closest("[data-gd]");
-    if(u||d){const id=(u||d).dataset[u?"gu":"gd"];sel.set(id,Math.min(qtyOf(id),Math.max(1,(sel.get(id)||1)+(u?1:-1))));draw();return;}
+    if(u||d){const id=(u||d).dataset[u?"gu":"gd"];sel.set(id,Math.min(opt.kits===false?qtyOf(id):Math.max(1,okQty(id)),Math.max(1,(sel.get(id)||1)+(u?1:-1))));draw();return;}
     const r=e.target.closest("[data-gi]");if(r){const id=r.dataset.gi;sel.has(id)?sel.delete(id):sel.set(id,1);draw();}
   });
   box.addEventListener("input",e=>{if(e.target.matches("[data-gq]")){q=e.target.value.trim().toLowerCase();opt._focus=true;draw();}});

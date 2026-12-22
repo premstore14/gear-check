@@ -25,7 +25,7 @@ const t0=dstr(new Date());$("#bFrom").value=t0;$("#bTo").value=t0;$("#bFrom").mi
 const prof=ls.get(PK,{});["Name","Phone","OrgIn","Line","Email"].forEach(k=>{if(prof[k])$("#b"+k).value=prof[k];});if(prof.pref)pref=prof.pref;
 
 const byId=id=>CAT.items.find(i=>i.id===id);
-const qtyOf=id=>Math.max(1,+((byId(id)||{}).qty)||1);
+const qtyOf=id=>{const q=(byId(id)||{}).qty;return q==null?1:Math.max(0,+q||0);}; // 0 = ส่งซ่อมทุกชิ้น
 // units still free for this item in [a,b)
 function freeOf(id,a,b){const used=CAT.busy.filter(x=>x.i===id&&a<x.b&&x.a<b).reduce((s,x)=>s+(x.n||1),0);return Math.max(0,qtyOf(id)-used);}
 window.pkDayState=v=>{const ids=[...sel.keys()].filter(byId);if(!ids.length)return"";const a=tsOf(v,"00:00"),b=tsOf(v,"23:59");return ids.some(id=>freeOf(id,a,b)<(sel.get(id)||1))?"b":"f";};
@@ -50,15 +50,15 @@ function render(){
       $("#bCats").innerHTML=cs.length>1?`<button type="button" data-c="" aria-pressed="${!catF}">ทั้งหมด<span>${CAT.items.length}</span></button>`+cs.map(c=>`<button type="button" data-c="${esc(c)}" aria-pressed="${catF===c}">${esc(c)}<span>${cn[c]}</span></button>`).join(""):"";
       const items=CAT.items.filter(i=>(!catF||(i.cat||"อื่น ๆ")===catF)&&(!q||i.name.toLowerCase().includes(q)||String(i.code).toLowerCase().includes(q))&&(!onlyFree||!ok||freeOf(i.id,F,T)>0||sel.has(i.id)));
       items.sort((a,b)=>(a.cat||"").localeCompare(b.cat||"","th")||String(a.code).localeCompare(String(b.code)));
-      $("#bItems").innerHTML=(items.length?`<div class="tiles">${items.map(i=>{const Q=qtyOf(i.id),fr=ok?freeOf(i.id,F,T):Q,on=sel.has(i.id),n=sel.get(i.id)||1,short=ok&&fr<(on?n:1),b=busyOf(i.id,F,T);
-        const st=short?(fr>0?"ว่างแค่ "+fr+" ชิ้น":"ไม่ว่าง"+(b?" "+tSpan(b.a,b.b):"")):(Q>1?"ว่าง "+fr+"/"+Q+" ชิ้น":"ว่าง");
+      $("#bItems").innerHTML=(items.length?`<div class="tiles">${items.map(i=>{const Q=qtyOf(i.id),fr=ok?freeOf(i.id,F,T):Q,on=sel.has(i.id),n=sel.get(i.id)||1,short=!Q||(ok&&fr<(on?n:1)),b=busyOf(i.id,F,T);
+        const st=!Q?"ส่งซ่อมอยู่":short?(fr>0?"ว่างแค่ "+fr+" ชิ้น":"ไม่ว่าง"+(b?" "+tSpan(b.a,b.b):"")):(Q>1?"ว่าง "+fr+"/"+Q+" ชิ้น":"ว่าง");
         return `<div role="button" tabindex="0" class="tile${on?" on":""}${short?" busy":""}" data-pi="${esc(i.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><b>${esc(i.name)}</b><span class="cat">${esc(i.cat||"อื่น ๆ")} · <code>${esc(i.code)}</code></span>${on&&Q>1?stepper(i.id,n,Q):""}<span class="st">${st}</span></div>`;}).join("")}</div>`:"")||`<div class="empty"><p>ไม่พบอุปกรณ์ที่ค้นหา</p></div>`;
     }
   }
   const kits=(CAT.kits||[]).filter(k=>Object.keys(k.items||{}).some(id=>byId(id)));
-  $("#bKits").innerHTML=kits.length?`<p class="klabel">ชุดอุปกรณ์ · กดเพื่อเลือกทั้งชุด</p><div class="kits">${kits.map(k=>{const ids=Object.keys(k.items).filter(byId),need=id=>Math.min(qtyOf(id),Math.max(1,+k.items[id]||1));
-    const on=ids.every(id=>(sel.get(id)||0)>=need(id)),busy=ok&&ids.some(id=>freeOf(id,F,T)<need(id));
-    return `<div role="button" tabindex="0" class="kit${on?" on":""}${busy?" busy":""}" data-kit="${esc(k.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><span class="kh"><i>SET</i><b>${esc(k.name)}</b></span>${k.note?`<small>${esc(k.note)}</small>`:""}<small>${ids.map(id=>esc(byId(id).name)+(need(id)>1?" ×"+need(id):"")).join(" · ")}</small><span class="st">${busy?"บางชิ้นไม่ว่างช่วงนี้":"ว่างทั้งชุด"}</span></div>`;}).join("")}</div>`:"";
+  $("#bKits").innerHTML=kits.length?`<p class="klabel">ชุดอุปกรณ์ · กดเพื่อเลือกทั้งชุด</p><div class="kits">${kits.map(k=>{const ids=Object.keys(k.items).filter(byId),need=id=>Math.min(Math.max(1,qtyOf(id)),Math.max(1,+k.items[id]||1));
+    const fx=ids.some(id=>!qtyOf(id)),okI=ids.filter(id=>qtyOf(id)),on=okI.length>0&&okI.every(id=>(sel.get(id)||0)>=need(id)),busy=fx||ok&&ids.some(id=>freeOf(id,F,T)<need(id));
+    return `<div role="button" tabindex="0" class="kit${on?" on":""}${busy?" busy":""}" data-kit="${esc(k.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><span class="kh"><i>SET</i><b>${esc(k.name)}</b></span>${k.note?`<small>${esc(k.note)}</small>`:""}<small>${ids.map(id=>esc(byId(id).name)+(need(id)>1?" ×"+need(id):"")).join(" · ")}</small><span class="st">${fx?"บางชิ้นส่งซ่อมอยู่":busy?"บางชิ้นไม่ว่างช่วงนี้":"ว่างทั้งชุด"}</span></div>`;}).join("")}</div>`:"";
   $("#bCount").textContent=sel.size?"เลือกแล้ว "+nSel()+" ชิ้น":"";
   $("#sWho").textContent=v("#bName")?(v("#bName")+(v("#bPhone")?" · "+v("#bPhone"):"")):"–";
   $("#sWhen").textContent=ok?tSpan(F,T):"–";
@@ -112,14 +112,15 @@ async function loadMine(){
     return `<div class="ag static"><i class="stripe" style="background:${x.status==="rejected"?"var(--red)":x.status==="returned"?"var(--green)":x.status==="approved"?"var(--blue)":"var(--orange)"}"></i><span class="t"><b>${tSpan(tsOf(x.from,x.ft),tsOf(x.to,x.tt))} · ${(x.items||[]).length} รายการ</b><small>${esc((x.items||[]).join(", "))}</small>${x.reply?`<span class="reply"><em>ข้อความจากเจ้าของ</em>${esc(x.reply)}</span>`:""}${alt.length?`<span class="reply alt"><em>ของที่ยืมได้แทน</em>${esc(alt.join(", "))}</span>`:""}</span><span class="pill ${s[1]}">${s[0]}</span></div>`;}).join("")}</div>`:`<p class="none">ยังไม่มีคำขอจากเครื่องนี้</p>`;
 }
 
-function toggleItem(id){if(sel.has(id))sel.delete(id);else sel.set(id,1);render();}
+function toggleItem(id){if(sel.has(id))sel.delete(id);else if(!qtyOf(id)){toast("ชิ้นนี้ส่งซ่อมอยู่");return;}else sel.set(id,1);render();}
 $("#bItems").addEventListener("click",e=>{
   const inc=e.target.closest("[data-inc]"),dec=e.target.closest("[data-dec]");
   if(inc||dec){const id=(inc||dec).dataset[inc?"inc":"dec"];sel.set(id,Math.min(qtyOf(id),Math.max(1,(sel.get(id)||1)+(inc?1:-1))));render();return;}
   const b=e.target.closest("[data-pi]");if(b)toggleItem(b.dataset.pi);});
 $("#bItems").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-pi]")){e.preventDefault();toggleItem(e.target.dataset.pi);}});
 $("#bKits").addEventListener("click",e=>{const b=e.target.closest("[data-kit]");if(!b)return;const k=(CAT.kits||[]).find(x=>x.id===b.dataset.kit);if(!k)return;
-  const ids=Object.keys(k.items).filter(byId),need=id=>Math.min(qtyOf(id),Math.max(1,+k.items[id]||1));
+  const all=Object.keys(k.items).filter(byId),ids=all.filter(id=>qtyOf(id)>0),need=id=>Math.min(qtyOf(id),Math.max(1,+k.items[id]||1));
+  if(!ids.length){toast("อุปกรณ์ในชุดนี้ส่งซ่อมอยู่");return;}if(ids.length<all.length)toast("ข้ามชิ้นที่ส่งซ่อมอยู่");
   if(ids.every(id=>(sel.get(id)||0)>=need(id)))ids.forEach(id=>sel.delete(id));else ids.forEach(id=>sel.set(id,Math.max(sel.get(id)||0,need(id))));render();});
 $("#sSel").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;sel.delete(b.dataset.rm);render();});
 $("#bCats").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;catF=b.dataset.c;render();});

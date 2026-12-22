@@ -25,24 +25,24 @@ const byId=id=>CAT.crew.find(c=>c.id===id);
 // อุปกรณ์ (จากแคตตาล็อกเดียวกับหน้าขอยืม)
 let GC={items:[],kits:[],busy:[]},gsel=new Map(),gcat="";
 const gItem=id=>GC.items.find(i=>i.id===id);
-const gQty=id=>Math.max(1,+((gItem(id)||{}).qty)||1);
+const gQty=id=>{const q=(gItem(id)||{}).qty;return q==null?1:Math.max(0,+q||0);}; // 0 = ส่งซ่อมทุกชิ้น
 const gFree=(id,a,b)=>Math.max(0,gQty(id)-GC.busy.filter(x=>x.i===id&&a<x.b&&x.a<b).reduce((s,x)=>s+(x.n||1),0));
 const gN=()=>[...gsel.values()].reduce((a,b)=>a+b,0);
-const kitNeed=(k,id)=>Math.min(gQty(id),Math.max(1,+k.items[id]||1));
+const kitNeed=(k,id)=>Math.min(Math.max(1,gQty(id)),Math.max(1,+k.items[id]||1));
 const kitIds=k=>Object.keys(k.items||{}).filter(gItem);
-const kitOn=k=>{const ids=kitIds(k);return ids.length&&ids.every(id=>(gsel.get(id)||0)>=kitNeed(k,id));};
+const kitOn=k=>{const ids=kitIds(k).filter(id=>gQty(id));return ids.length&&ids.every(id=>(gsel.get(id)||0)>=kitNeed(k,id));};
 function renderGear(F,T,ok){
   const kits=(GC.kits||[]).filter(k=>kitIds(k).length);
-  $("#gKits").innerHTML=kits.length?`<p class="klabel">ชุดอุปกรณ์ · กดเพื่อเลือกทั้งชุด</p><div class="kits">${kits.map(k=>{const ids=kitIds(k),on=kitOn(k),busy=ok&&ids.some(id=>gFree(id,F,T)<kitNeed(k,id));
-    return `<div role="button" tabindex="0" class="kit${on?" on":""}${busy?" busy":""}" data-kit="${esc(k.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><span class="kh"><i>SET</i><b>${esc(k.name)}</b></span>${k.note?`<small>${esc(k.note)}</small>`:""}<small>${ids.map(id=>esc(gItem(id).name)+(kitNeed(k,id)>1?" ×"+kitNeed(k,id):"")).join(" · ")}</small><span class="st">${busy?"บางชิ้นไม่ว่างช่วงนี้":"ว่างทั้งชุด"}</span></div>`;}).join("")}</div>`:"";
+  $("#gKits").innerHTML=kits.length?`<p class="klabel">ชุดอุปกรณ์ · กดเพื่อเลือกทั้งชุด</p><div class="kits">${kits.map(k=>{const ids=kitIds(k),on=kitOn(k),fx=ids.some(id=>!gQty(id)),busy=fx||ok&&ids.some(id=>gFree(id,F,T)<kitNeed(k,id));
+    return `<div role="button" tabindex="0" class="kit${on?" on":""}${busy?" busy":""}" data-kit="${esc(k.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><span class="kh"><i>SET</i><b>${esc(k.name)}</b></span>${k.note?`<small>${esc(k.note)}</small>`:""}<small>${ids.map(id=>esc(gItem(id).name)+(kitNeed(k,id)>1?" ×"+kitNeed(k,id):"")).join(" · ")}</small><span class="st">${fx?"บางชิ้นส่งซ่อมอยู่":busy?"บางชิ้นไม่ว่างช่วงนี้":"ว่างทั้งชุด"}</span></div>`;}).join("")}</div>`:"";
   if(!GC.items.length){$("#gCats").innerHTML="";$("#gItems").innerHTML=`<p class="none">ไม่มีอุปกรณ์ให้เลือก</p>`;}
   else{
     const cn={};GC.items.forEach(i=>{const c=i.cat||"อื่น ๆ";cn[c]=(cn[c]||0)+1;});const cs=Object.keys(cn).sort((a,b)=>a.localeCompare(b,"th"));if(gcat&&!cn[gcat])gcat="";
     $("#gCats").innerHTML=cs.length>1?`<button type="button" data-gc="" aria-pressed="${!gcat}">ทั้งหมด<span>${GC.items.length}</span></button>`+cs.map(c=>`<button type="button" data-gc="${esc(c)}" aria-pressed="${gcat===c}">${esc(c)}<span>${cn[c]}</span></button>`).join(""):"";
     const q=v("#gSearch").toLowerCase();
     const list=GC.items.filter(i=>(!gcat||(i.cat||"อื่น ๆ")===gcat)&&(!q||i.name.toLowerCase().includes(q)||String(i.code).toLowerCase().includes(q)||String(i.cat).toLowerCase().includes(q)));
-    $("#gItems").innerHTML=list.length?`<div class="tiles">${list.map(i=>{const Q=gQty(i.id),fr=ok?gFree(i.id,F,T):Q,on=gsel.has(i.id),n=gsel.get(i.id)||1,short=ok&&fr<(on?n:1);
-      return `<div role="button" tabindex="0" class="tile${on?" on":""}${short?" busy":""}" data-gi="${esc(i.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><b>${esc(i.name)}</b><span class="cat">${esc(i.cat||"อื่น ๆ")} · <code>${esc(i.code)}</code></span>${on&&Q>1?`<span class="step-q"><button type="button" data-gd="${esc(i.id)}" ${n<=1?"disabled":""}>−</button><b>${n}</b><button type="button" data-gu="${esc(i.id)}" ${n>=Q?"disabled":""}>+</button></span>`:""}<span class="st">${short?(fr>0?"ว่างแค่ "+fr+" ชิ้น":"ไม่ว่าง"):(Q>1?"ว่าง "+fr+"/"+Q+" ชิ้น":"ว่าง")}</span></div>`;}).join("")}</div>`:`<div class="empty"><p>ไม่พบอุปกรณ์ที่ค้นหา</p></div>`;
+    $("#gItems").innerHTML=list.length?`<div class="tiles">${list.map(i=>{const Q=gQty(i.id),fr=ok?gFree(i.id,F,T):Q,on=gsel.has(i.id),n=gsel.get(i.id)||1,short=!Q||(ok&&fr<(on?n:1));
+      return `<div role="button" tabindex="0" class="tile${on?" on":""}${short?" busy":""}" data-gi="${esc(i.id)}" aria-pressed="${on}"><span class="ck">${CHECK}</span><b>${esc(i.name)}</b><span class="cat">${esc(i.cat||"อื่น ๆ")} · <code>${esc(i.code)}</code></span>${on&&Q>1?`<span class="step-q"><button type="button" data-gd="${esc(i.id)}" ${n<=1?"disabled":""}>−</button><b>${n}</b><button type="button" data-gu="${esc(i.id)}" ${n>=Q?"disabled":""}>+</button></span>`:""}<span class="st">${!Q?"ส่งซ่อมอยู่":short?(fr>0?"ว่างแค่ "+fr+" ชิ้น":"ไม่ว่าง"):(Q>1?"ว่าง "+fr+"/"+Q+" ชิ้น":"ว่าง")}</span></div>`;}).join("")}</div>`:`<div class="empty"><p>ไม่พบอุปกรณ์ที่ค้นหา</p></div>`;
   }
   $("#gAll").textContent=gcat?"เลือกทั้งหมดในหมวด "+gcat:"เลือกทั้งหมด";$("#gCount").textContent=gsel.size?"เลือก "+gN()+" ชิ้น":"";
   $("#st4").classList.toggle("ok",gsel.size>0);
@@ -141,11 +141,11 @@ function tog(id){sel.has(id)?sel.delete(id):sel.add(id);render();}
 $("#bCrew").addEventListener("click",e=>{const b=e.target.closest("[data-pi]");if(b)tog(b.dataset.pi);});
 $("#bCrew").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-pi]")){e.preventDefault();tog(e.target.dataset.pi);}});
 $("#sSel").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b){sel.delete(b.dataset.rm);render();return;}const g=e.target.closest("[data-grm]");if(g){gsel.delete(g.dataset.grm);render();}});
-$("#gKits").addEventListener("click",e=>{const b=e.target.closest("[data-kit]");if(!b)return;const k=GC.kits.find(x=>x.id===b.dataset.kit);if(!k)return;const ids=kitIds(k);
+$("#gKits").addEventListener("click",e=>{const b=e.target.closest("[data-kit]");if(!b)return;const k=GC.kits.find(x=>x.id===b.dataset.kit);if(!k)return;const all=kitIds(k),ids=all.filter(id=>gQty(id));if(!ids.length){toast("อุปกรณ์ในชุดนี้ส่งซ่อมอยู่");return;}if(ids.length<all.length)toast("ข้ามชิ้นที่ส่งซ่อมอยู่");
   if(kitOn(k))ids.forEach(id=>gsel.delete(id));else ids.forEach(id=>gsel.set(id,Math.max(gsel.get(id)||0,kitNeed(k,id))));render();});
 $("#gItems").addEventListener("click",e=>{const u=e.target.closest("[data-gu]"),d=e.target.closest("[data-gd]");
   if(u||d){const id=(u||d).dataset[u?"gu":"gd"];gsel.set(id,Math.min(gQty(id),Math.max(1,(gsel.get(id)||1)+(u?1:-1))));render();return;}
-  const t=e.target.closest("[data-gi]");if(t){const id=t.dataset.gi;gsel.has(id)?gsel.delete(id):gsel.set(id,1);render();}});
+  const t=e.target.closest("[data-gi]");if(t){const id=t.dataset.gi;if(!gsel.has(id)&&!gQty(id)){toast("ชิ้นนี้ส่งซ่อมอยู่");return;}gsel.has(id)?gsel.delete(id):gsel.set(id,1);render();}});
 $("#gCats").addEventListener("click",e=>{const b=e.target.closest("[data-gc]");if(!b)return;gcat=b.dataset.gc;render();});
 $("#gSearch").addEventListener("input",render);
 // เลือกทั้งหมด: เฉพาะที่เห็นอยู่ (ตามหมวด/คำค้น) และว่างในช่วงเวลาที่เลือก

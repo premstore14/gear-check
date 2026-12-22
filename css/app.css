@@ -894,3 +894,23 @@ nav.tabs .pill{display:none}
 .pairrow .prh b{display:block;font-size:16px;font-weight:500}.pairrow .prh small{display:block;font-size:12px;color:var(--label2)}
 .pairrow .lpx{display:flex;flex-direction:column;gap:8px}.pairrow .mode{margin:0!important}
 .lpg{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--label2)}.lpg input{width:80px!important;min-height:34px!important;padding:4px 8px!important;background:var(--fill)!important;border-radius:8px!important;text-align:center}
+
+/* repair + printed labels */
+.iconbtn.bad{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.item.broke{opacity:.55}
+.rps{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;margin:4px 0 14px}
+.rp{background:var(--fill);border-radius:12px;padding:10px 12px}
+.rp-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rp-h code{display:block;font-weight:600}
+.rp-h small{color:var(--label2);font-size:12px}
+.rp .mode{min-width:168px;margin:0}
+.rp input{display:none;margin:10px 0 0!important}
+.rp.on input{display:block}
+.rp.on{background:color-mix(in srgb,var(--red) 9%,var(--fill))}
+.rp.on .mode button[data-s="1"]{color:var(--red)}
+.labcell{display:flex;flex-direction:column;gap:6px;min-width:0}
+.labcell.prn .labbtn{opacity:.62}
+.prnb{align-self:center;border:0;border-radius:99px;padding:6px 12px;min-height:32px;font-size:12px;font-weight:600;background:var(--fill);color:var(--label2);cursor:pointer}
+.prnb[aria-pressed="true"]{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+#tab-labels .prnb{border:.5px solid var(--sep)}
+#prnAll{margin:0 12px 12px;width:auto;background:transparent;font-size:15px;min-height:40px}#prnAll[hidden]{display:none}
