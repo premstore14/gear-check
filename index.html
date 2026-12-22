@@ -132,7 +132,8 @@
 
   <!-- GEAR -->
   <section id="tab-gear" hidden>
-    <h1 class="lt">อุปกรณ์</h1>
+    <div class="ltrow"><h1 class="lt">อุปกรณ์</h1><button class="addbtn admin-only" id="gNew" aria-label="เพิ่มอุปกรณ์" aria-expanded="false" aria-controls="gAddBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div id="gAddBox" class="admin-only">
     <div class="gh admin-only">เพิ่มอุปกรณ์</div>
     <div class="form admin-only">
       <input type="text" id="gName" placeholder="ชื่อ เช่น Sony FX6 Body" aria-label="ชื่ออุปกรณ์">
@@ -146,10 +147,6 @@
       </div>
       <button class="btn tape wide" id="gAdd">เพิ่มอุปกรณ์</button>
     </div>
-    <div class="gh"><span>ชุดอุปกรณ์ (Set)</span></div>
-    <div id="kitList"></div>
-    <button class="btn soft wide admin-only" id="kitAdd" style="margin-top:8px">+ สร้างชุดอุปกรณ์</button>
-    <p class="gf">ใช้เลือกทั้งชุดตอนลงงานทีม และให้ลูกค้าเลือกในหน้าจ้างงาน/ขอยืม</p>
     <details class="admin-only">
       <summary>เพิ่มทีละหลายชิ้น</summary>
       <div class="stack">
@@ -158,11 +155,16 @@
         <button class="btn" id="bulkAdd">เพิ่มทั้งหมด</button>
       </div>
     </details>
+    </div>
     <div class="sec">
       <h3><span>อุปกรณ์ทั้งหมด</span><span id="gCount"></span></h3>
       <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="gSearch" placeholder="ค้นหาชื่อหรือรหัส" aria-label="ค้นหาอุปกรณ์"></div>
       <div id="gearBody"></div>
     </div>
+    <div class="gh"><span>ชุดอุปกรณ์ (Set)</span></div>
+    <div id="kitList"></div>
+    <button class="btn soft wide admin-only" id="kitAdd" style="margin-top:8px">+ สร้างชุดอุปกรณ์</button>
+    <p class="gf">ใช้เลือกทั้งชุดตอนลงงานทีม และให้ลูกค้าเลือกในหน้าจ้างงาน/ขอยืม</p>
   </section>
 
 
@@ -238,6 +240,8 @@
   <!-- LABELS -->
   <section id="tab-labels" hidden>
     <h1 class="lt">ป้าย</h1>
+    <button type="button" class="lsum" id="lSum" aria-expanded="false" aria-controls="lCfg"><span class="ls-i" aria-hidden="true"></span><span class="t"><b id="lSumT"></b><small id="lSumS"></small></span><em id="lSumE">เปลี่ยน</em></button>
+    <div id="lCfg" hidden>
     <div class="gh">รูปแบบ</div>
     <div class="form">
       <div class="mode" role="group" aria-label="ชนิดป้าย" id="lType">
@@ -259,9 +263,8 @@
         <button data-tg="niim" aria-pressed="false">Niimbot</button>
       </div>
     </div>
-    <div class="gh">ขนาดและหมวด</div>
+    <div class="gh">ขนาด</div>
     <div class="form">
-      <select id="lCat" aria-label="หมวดที่จะทำป้าย"></select>
       <div class="niim" id="niimBox" hidden>
         <select id="nModel" aria-label="รุ่นเครื่อง Niimbot">
           <option value="BP">B21 Pro / B1 Pro / B3S Pro (300 dpi · ม้วนกว้างสูงสุด 5 ซม.)</option>
@@ -287,18 +290,21 @@
       </div>
     </div>
     <p class="gf" id="sizeNote"></p>
-    <div class="gh">บันทึก</div>
+    <div class="form admin-only" style="margin-top:14px"><button class="btn soft wide" id="setBtn2" data-set="tag">แก้ข้อความบนป้าย</button></div>
+    </div>
     <div class="form">
       <div class="mode" role="group" aria-label="ป้ายที่จะพิมพ์" id="prnSeg"></div>
+      <select id="lCat" aria-label="หมวดที่จะทำป้าย"></select>
       <div class="dlgrid">
-        <button class="btn tape" id="labEach">แยกทีละรูป</button>
+        <button class="btn tape" id="labEach">เซฟเป็นรูป</button>
         <button class="btn soft" id="labImg">รวมเป็น .zip</button>
       </div>
       <button class="btn line wide" id="labDl">บันทึกแผ่น A4 เป็นรูป (พร้อมพิมพ์)</button>
       <button class="btn soft wide" id="prnAll" hidden></button>
     </div>
+    <details class="lhelp"><summary>วิธีพิมพ์</summary>
     <p class="gf" id="labHelp"></p>
-    <div class="form admin-only" style="margin-top:22px"><button class="btn soft wide" id="setBtn2" data-set="tag">แก้ข้อความบนป้าย</button></div>
+    </details>
     <div class="labs" id="labels"></div>
   </section>
 
